@@ -1,10 +1,18 @@
-"""Mito 01: aportación única frente a aportaciones mensuales (DCA).
+"""Mito 01: aportación única (LS) frente a aportaciones mensuales (DCA).
 
-Pendiente de implementar con el motor de inversion_lab:
-1. Cargar la serie del índice (con dividendos, en EUR).
-2. Para cada fecha de inicio: invertir C de golpe frente a C/12 cada mes durante 12 meses.
-3. Comparar el valor a 1, 5 y 10 años y la caída máxima; % de ventanas en que gana cada una.
-4. Guardar figuras en figuras/ y la tabla que usa informe.md.
+Sigue el pre-registro de informe.md, sección 2:
+1. Cargar la serie del índice: MSCI World en EUR con dividendos (caso principal).
+2. Para cada mes de inicio: invertir C de golpe (LS) frente a C/N cada mes durante
+   N = 12 meses con el resto en efectivo al 0 % (DCA). Ventanas solapadas.
+3. Comparar en el mes N: exceso = W_LS / W_DCA − 1 (después el cociente no cambia).
+4. Veredicto con el % de ventanas en que gana LS (exceso > 0) y la mediana del exceso:
+   - Cierto: LS gana en >= 60 % y mediana > 0, en World y en Shiller (real, desde 1871).
+   - Mito: LS gana en <= 40 % en el caso principal.
+   - Depende: cualquier otro caso, o si World y Shiller se contradicen.
+   El percentil 5 del exceso y la peor ventana se informan, pero no deciden.
+5. Sensibilidad: N en {6, 12, 24} × efectivo {0 %, EONIA/€STR} × {World, EM},
+   más Shiller con efectivo al 0 % (15 variantes).
+6. Guardar figuras en figuras/ y la tabla que usa informe.md.
 """
 
 import numpy as np
