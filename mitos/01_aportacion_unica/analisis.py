@@ -18,6 +18,21 @@ Sigue el pre-registro de informe.md, sección 2:
 import numpy as np
 import pandas as pd
 
+from inversion_lab.backtest import contribution_dates
+
+
+def serie_mensual(precios: pd.DataFrame, activo: str) -> pd.Series:
+    """Precio de cierre del primer día laborable de cada mes (el día en que se aporta).
+
+    El último mes se quita si la serie diaria acaba antes de su último día laborable:
+    con el mes en curso, el siguiente punto mensual aún no existe.
+    """
+    p = precios[activo].dropna()
+    fechas = contribution_dates(precios, p.index[0], p.index[-1], [activo])
+    if p.index[-1] < p.index[-1] + pd.offsets.BMonthEnd(0):
+        fechas = fechas[:-1]
+    return p.loc[fechas]
+
 
 def ls_vs_dca(precios: pd.Series, n: int, tipo_efectivo=None) -> pd.DataFrame:
     """Compara LS y DCA con capital C = 1 en cada ventana de n meses.
