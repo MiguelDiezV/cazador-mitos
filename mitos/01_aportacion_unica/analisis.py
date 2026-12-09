@@ -24,12 +24,17 @@ from inversion_lab.backtest import contribution_dates
 def serie_mensual(precios: pd.DataFrame, activo: str) -> pd.Series:
     """Precio de cierre del primer día laborable de cada mes (el día en que se aporta).
 
-    El último mes se quita si la serie diaria acaba antes de su último día laborable:
-    con el mes en curso, el siguiente punto mensual aún no existe.
+    Se quitan los meses incompletos de los extremos:
+      - el primero, si la serie diaria empieza después de su primer día laborable
+        (su "primer día" sería otro y el primer paso mensual duraría menos de un mes);
+      - el último, si la serie diaria acaba antes de su último día laborable
+        (con el mes en curso, el siguiente punto mensual aún no existe).
     """
     p = precios[activo].dropna()
     fechas = contribution_dates(precios, p.index[0], p.index[-1], [activo])
-    if p.index[-1] < p.index[-1] + pd.offsets.BMonthEnd(0):
+    if p.index[0] > pd.offsets.BMonthBegin().rollback(p.index[0]):
+        fechas = fechas[1:]
+    if p.index[-1] < pd.offsets.BMonthEnd().rollforward(p.index[-1]):
         fechas = fechas[:-1]
     return p.loc[fechas]
 

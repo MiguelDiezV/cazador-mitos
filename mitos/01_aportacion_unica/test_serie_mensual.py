@@ -18,6 +18,13 @@ def test_primer_dia_laborable_de_cada_mes():
     assert list(res) == list(precios.loc[esperadas, "world"])
 
 
+def test_quita_primer_mes_incompleto():
+    precios = _diaria("2024-06-05", "2024-08-30")
+    res = serie_mensual(precios, "world")
+    assert res.index[0] == pd.Timestamp("2024-07-01")
+    assert len(res) == 2
+
+
 def test_quita_ultimo_mes_incompleto():
     precios = _diaria("2024-06-03", "2024-09-10")
     res = serie_mensual(precios, "world")
