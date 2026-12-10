@@ -6,9 +6,9 @@ Reutiliza el motor de [inversion-lab](https://github.com/MiguelDiezV/inversion-l
 
 ## Mitos
 
-| # | Mito | Veredicto |
-|---|---|---|
-| 01 | "Mejor meter todo de golpe que aportar cada mes" | pendiente |
+| # | Mito | Veredicto | Cifra clave |
+|---|---|---|---|
+| 01 | ["Mejor meter todo de golpe que aportar cada mes"](mitos/01_aportacion_unica/informe.md) | **Cierto** | LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %) |
 
 ## Instalación
 
