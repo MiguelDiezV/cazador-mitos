@@ -110,15 +110,26 @@ def veredicto(res_world: dict, res_shiller: dict) -> str:
     return "Depende"
 
 
+def variantes() -> list[tuple[str, int, str]]:
+    """Las 15 variantes pre-registradas: (serie, N, efectivo)."""
+    v = [(serie, n, ef) for serie in ("world", "em") for n in (6, 12, 24) for ef in ("0%", "eonia_estr")]
+    return v + [("shiller", n, "0%") for n in (6, 12, 24)]
+
+
 def main() -> None:
-    # Caso principal: N = 12, efectivo al 0 %. World en EUR (inversion-lab), Shiller nominal en USD.
+    # World y EM en EUR (inversion-lab); Shiller nominal en USD (sin tipo a corto: solo efectivo al 0 %).
+    precios = load_prices()
     series = {
-        "world": serie_mensual(load_prices(), "world"),
+        "world": serie_mensual(precios, "world"),
+        "em": serie_mensual(precios, "em"),
         "shiller": load_shiller()["tr_nominal"],
     }
-    ventanas = {nombre: ls_vs_dca(s, n=12) for nombre, s in series.items()}
-
+    tipos = {"0%": None, "eonia_estr": get_euro_overnight()}
     RESULTADOS.mkdir(exist_ok=True)
+    columnas = ["serie", "n", "efectivo", "inicio", "w_ls", "w_dca", "exceso"]
+
+    # Caso principal: World y Shiller, N = 12, efectivo al 0 %
+    ventanas = {nombre: ls_vs_dca(series[nombre], n=12) for nombre in ("world", "shiller")}
     tabla = pd.concat([v.assign(serie=nombre) for nombre, v in ventanas.items()])
     tabla[["serie", "inicio", "w_ls", "w_dca", "exceso"]].to_csv(
         RESULTADOS / "principal.csv", index=False, float_format="%.6f")
@@ -126,6 +137,16 @@ def main() -> None:
     resumenes = {nombre: resumen(v) for nombre, v in ventanas.items()}
     print(pd.DataFrame(resumenes).to_string())
     print("\nVeredicto:", veredicto(resumenes["world"], resumenes["shiller"]))
+
+    # Sensibilidad: 15 variantes
+    tablas, filas = [], []
+    for serie, n, ef in variantes():
+        v = ls_vs_dca(series[serie], n=n, tipo_efectivo=tipos[ef])
+        tablas.append(v.assign(serie=serie, n=n, efectivo=ef))
+        filas.append({"variante": f"{serie} N={n} {ef}", **resumen(v)})
+    pd.concat(tablas)[columnas].to_csv(RESULTADOS / "sensibilidad.csv", index=False, float_format="%.6f")
+    print("\nSensibilidad:")
+    print(pd.DataFrame(filas)[["variante", "n_ventanas", "pct_gana_ls", "mediana", "p5"]].to_string(index=False))
 
 
 if __name__ == "__main__":
