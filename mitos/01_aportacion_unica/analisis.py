@@ -15,10 +15,15 @@ Sigue el pre-registro de informe.md, sección 2:
 6. Guardar figuras en figuras/ y la tabla que usa informe.md.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 from inversion_lab.backtest import contribution_dates
+from inversion_lab.data import load_prices, load_shiller
+
+RESULTADOS = Path(__file__).parent / "resultados"
 
 
 def serie_mensual(precios: pd.DataFrame, activo: str) -> pd.Series:
@@ -101,7 +106,21 @@ def veredicto(res_world: dict, res_shiller: dict) -> str:
 
 
 def main() -> None:
-    raise NotImplementedError("Mito 01 pendiente")
+    # Caso principal: N = 12, efectivo al 0 %. World en EUR (inversion-lab), Shiller nominal en USD.
+    series = {
+        "world": serie_mensual(load_prices(), "world"),
+        "shiller": load_shiller()["tr_nominal"],
+    }
+    ventanas = {nombre: ls_vs_dca(s, n=12) for nombre, s in series.items()}
+
+    RESULTADOS.mkdir(exist_ok=True)
+    tabla = pd.concat([v.assign(serie=nombre) for nombre, v in ventanas.items()])
+    tabla[["serie", "inicio", "w_ls", "w_dca", "exceso"]].to_csv(
+        RESULTADOS / "principal.csv", index=False, float_format="%.6f")
+
+    resumenes = {nombre: resumen(v) for nombre, v in ventanas.items()}
+    print(pd.DataFrame(resumenes).to_string())
+    print("\nVeredicto:", veredicto(resumenes["world"], resumenes["shiller"]))
 
 
 if __name__ == "__main__":
