@@ -10,6 +10,8 @@ Antecedente: Vanguard (2012), *Dollar-cost averaging just means taking risk late
 ## 2. Hipótesis medible
 *Pre-registrado el 9 dic 2026, antes de ver ningún resultado.*
 
+*Aclaración del 10 dic 2026, antes de la primera ejecución: Shiller en nominal (commit d971708).*
+
 - **Comparación:** un capital C disponible hoy. LS = invertirlo todo el primer día; DCA = C/N cada mes durante N meses, con el resto en efectivo. No es "ahorrar cada mes del sueldo".
 - **Métrica:** exceso = W_LS / W_DCA − 1 al final del mes N (a partir de ahí ambas carteras están totalmente invertidas en el mismo activo y el cociente no cambia).
 - **Caso principal:** MSCI World en EUR con dividendos, N = 12, efectivo al 0 %, una ventana por cada mes de inicio (solapadas: sin p-valores).
@@ -90,4 +92,3 @@ Se han probado las 15 variantes pre-registradas y ninguna más: World y EM × N 
 - **Shiller es S&P 500 en USD:** no es lo que vive un inversor en euros, el mercado de EE. UU. es el que mejor salió del siglo XX (sesgo de supervivencia) y antes de 1926 es la reconstrucción de Cowles. Su P es una media mensual: "comprar" es comprar al precio medio del mes, no un día concreto.
 - **EONIA/€STR es optimista para DCA:** es un tipo interbancario y antes de impuestos; un ahorrador cobra menos por su efectivo. Además, el empalme baja el tipo 8,5 pb de golpe el 2019-10-01 (el EONIA se calculaba entonces como €STR + 8,5 pb).
 - **Sin costes ni impuestos** en ninguna de las dos estrategias.
-- **Caso no previsto en la regla:** si World diera ≤ 40 % y Shiller cumpliera la condición de Cierto, el veredicto sería Depende. Se fijó antes de ver los datos; con estos resultados no se da (World 73,9 %).
