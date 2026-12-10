@@ -56,7 +56,7 @@ Capital C = 1 disponible en el mes t_0. Para cada ventana de N meses (precios P_
 
 ![Distribución del exceso de LS sobre DCA, MSCI World, N = 12](figuras/histograma_exceso_world.png)
 
-En MSCI World, invertir todo de golpe acaba con más dinero que el DCA en el 73,9 % de las 291 ventanas, con un exceso mediano de +5,2 %. En el S&P 500 desde 1871 sale casi lo mismo: 72,0 % de 1.857 ventanas y +4,6 %. Que dos mercados y dos siglos distintos den el mismo resultado es lo que hace creíble el veredicto.
+En MSCI World, invertir todo de golpe acaba con más dinero que el DCA en el 73,9 % de las 291 ventanas, con un exceso mediano de +5,2 %. El S&P 500 desde 1871, con 130 años que World no cubre, da casi lo mismo: 72,0 % de 1.857 ventanas y +4,6 %. No es una prueba independiente (hasta 2016 el 55 % de World es el S&P 500, y 2001–2026 está en las dos series), pero muestra que el resultado no depende de los últimos 25 años.
 
 La ventaja de LS está en la frecuencia, no en el tamaño. En World, cuando gana LS, gana de media un 7,5 %; cuando gana DCA, LS se queda de media un 7,7 % por debajo. Lo que cambia es que LS gana en 3 de cada 4 ventanas. Los extremos son parecidos (+27,5 % en el mejor caso de LS y −24,6 % en el peor).
 
@@ -64,7 +64,7 @@ La ventaja de LS está en la frecuencia, no en el tamaño. En World, cuando gana
 
 El DCA gana con claridad cuando el año empieza justo antes de una caída fuerte: abril de 2002 y septiembre de 2008 en World, y agosto de 1931, agosto de 1937 y mayo de 2008 en el S&P 500. Comprando poco a poco, el DCA compra barato durante la caída y, si el mercado rebota antes de que acabe el año, sale muy por delante. En septiembre de 2007 la ventaja del DCA es menor (−11,6 %) porque la caída de 2008 aún no había tocado fondo al acabar la ventana.
 
-Por qué gana LS casi siempre: en la mayoría de los periodos de 12 meses la bolsa sube. El DCA tiene, de media, la mitad del dinero en efectivo durante ese año, así que se pierde parte de esa subida. Solo compensa cuando la caída llega justo al principio.
+Por qué gana LS casi siempre: en la mayoría de los periodos de 12 meses la bolsa sube. El DCA tiene, de media, casi la mitad del dinero (un 46 %) en efectivo durante ese año, así que se pierde parte de esa subida. Solo compensa cuando la caída llega justo al principio.
 
 ## 6. Sensibilidad
 Se han probado las 15 variantes pre-registradas y ninguna más: World y EM × N ∈ {6, 12, 24} × efectivo {0 %, EONIA/€STR}, más Shiller × N ∈ {6, 12, 24} con efectivo al 0 % (el fichero no trae tipo a corto). Ventanas en `resultados/sensibilidad.csv`.
