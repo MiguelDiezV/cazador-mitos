@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from inversion_lab.backtest import contribution_dates
-from inversion_lab.data import load_prices, load_shiller
+from inversion_lab.data import cash_growth, get_euro_overnight, load_prices, load_shiller
 
 RESULTADOS = Path(__file__).parent / "resultados"
 
@@ -49,27 +49,32 @@ def ls_vs_dca(precios: pd.Series, n: int, tipo_efectivo=None) -> pd.DataFrame:
 
     Para una ventana que empieza en el mes t_0 (precios P_0, ..., P_N con N = n):
       - LS invierte 1 en t_0:                    W_LS  = P_N / P_0
-      - DCA invierte 1/N en t_0, ..., t_{N-1}:   W_DCA = (1/N) · Σ_{k=0}^{N-1} P_N / P_k
-        (el efectivo pendiente rinde 0 %, así que no suma nada)
+      - DCA aparta 1/N para cada t_0, ..., t_{N-1}; cada tramo rinde en efectivo hasta
+        que se invierte:                         W_DCA = Σ_{k=0}^{N-1} (1/N) · G(t_0, t_k) · P_N / P_k
+        con G el factor acumulado del efectivo (G = 1 si tipo_efectivo es None: efectivo al 0 %)
       - exceso = W_LS / W_DCA − 1   (> 0: gana LS)
     En t_N las dos carteras están totalmente invertidas en el mismo activo, así que a
     partir de ahí el cociente no cambia. Hay una ventana por cada mes de inicio con
     t_N dentro de la serie: len(precios) − n ventanas, solapadas.
 
     `precios` es un índice de rentabilidad total mensual (dividendos reinvertidos).
+    `tipo_efectivo` es el tipo diario en % anual ACT/360 (inversion_lab.data.get_euro_overnight).
     """
-    if tipo_efectivo is not None:
-        raise NotImplementedError("Efectivo remunerado pendiente: de momento solo 0 %")
     if n < 1:
         raise ValueError("n debe ser >= 1")
 
     p = precios.to_numpy(dtype=float)
+    fechas = precios.index
     filas = []
     for i in range(len(p) - n):
         p_n = p[i + n]
         w_ls = p_n / p[i]
-        w_dca = np.mean(p_n / p[i : i + n])
-        filas.append((precios.index[i], w_ls, w_dca, w_ls / w_dca - 1))
+        if tipo_efectivo is None:
+            g = np.ones(n)
+        else:
+            g = np.array([cash_growth(tipo_efectivo, fechas[i], fechas[i + k]) for k in range(n)])
+        w_dca = np.mean(g * p_n / p[i : i + n])
+        filas.append((fechas[i], w_ls, w_dca, w_ls / w_dca - 1))
     return pd.DataFrame(filas, columns=["inicio", "w_ls", "w_dca", "exceso"])
 
 
