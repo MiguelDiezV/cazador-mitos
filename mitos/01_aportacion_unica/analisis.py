@@ -22,8 +22,13 @@ import pandas as pd
 
 from inversion_lab.backtest import contribution_dates
 from inversion_lab.data import cash_growth, get_euro_overnight, load_prices, load_shiller
+from inversion_lab.fmt import num, pct
+from inversion_lab.report import AXIS, COLOR_A, COLOR_B, INK, INK_2, NEUTRAL, _style
+import matplotlib.pyplot as plt
 
 RESULTADOS = Path(__file__).parent / "resultados"
+FIGURAS = Path(__file__).parent / "figuras"
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
 def serie_mensual(precios: pd.DataFrame, activo: str) -> pd.Series:
@@ -110,6 +115,69 @@ def veredicto(res_world: dict, res_shiller: dict) -> str:
     return "Depende"
 
 
+def peores_ventanas(df_ventanas: pd.DataFrame, k: int = 3, separacion: int = 12) -> pd.DataFrame:
+    """Las k ventanas con menor exceso que no se solapan (inicios separados >= `separacion` meses).
+
+    Las peores ventanas literales son meses seguidos de la misma caída (jul-ago-sep 1931):
+    así se ven k episodios distintos.
+    """
+    elegidas = []
+    for i, fila in df_ventanas.sort_values("exceso").iterrows():
+        mes = fila["inicio"].year * 12 + fila["inicio"].month
+        if all(abs(mes - m) >= separacion for m, _ in elegidas):
+            elegidas.append((mes, i))
+        if len(elegidas) == k:
+            break
+    return df_ventanas.loc[[i for _, i in elegidas]]
+
+
+def _fecha(t: pd.Timestamp) -> str:
+    return f"{MESES[t.month - 1]} {t.year}"
+
+
+def fig_histograma(v: pd.DataFrame, titulo: str, path: Path) -> None:
+    r = resumen(v)
+    x = v["exceso"].to_numpy() * 100
+    bins = np.arange(np.floor(x.min()), np.ceil(x.max()) + 1, 1.0)   # bordes de 1 punto: el 0 es un borde
+    fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    ax.hist([x[x > 0], x[x <= 0]], bins=bins, stacked=True, color=[COLOR_A, COLOR_B],
+            edgecolor="white", linewidth=1, label=["gana LS", "gana DCA"])
+    ax.axvline(0, color=INK_2, lw=1)
+    ax.axvline(r["p5"] * 100, color=NEUTRAL, lw=1.2, ls=(0, (4, 2)))
+    ax.annotate(f"p5: {pct(r['p5'], 1)}", (r["p5"] * 100, 1), xycoords=("data", "axes fraction"),
+                xytext=(-4, -2), textcoords="offset points", ha="right", va="top", fontsize=9, color=INK)
+    ax.set_xlabel("exceso de LS sobre DCA al final del mes N (W_LS / W_DCA − 1, %)", color=INK_2, fontsize=9)
+    ax.set_ylabel("ventanas", color=INK_2, fontsize=9)
+    _style(ax, f"{titulo}: LS gana en el {pct(r['pct_gana_ls'], 1)} de {r['n_ventanas']} ventanas")
+    ax.legend(frameon=False, fontsize=9, loc="upper right", labelcolor=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_exceso_por_inicio(ventanas: dict[str, pd.DataFrame], path: Path) -> None:
+    fig, axes = plt.subplots(len(ventanas), 1, figsize=(9, 3.2 * len(ventanas)), sharey=True)
+    for ax, (titulo, v) in zip(np.atleast_1d(axes), ventanas.items()):
+        r = resumen(v)
+        ax.plot(v["inicio"], v["exceso"] * 100, color=COLOR_A, lw=1.2)
+        ax.axhline(0, color=INK_2, lw=1)
+        peores = peores_ventanas(v)
+        ax.scatter(peores["inicio"], peores["exceso"] * 100, s=40, color=COLOR_B, edgecolor="white",
+                   linewidth=2, zorder=3)
+        for _, f in peores.iterrows():
+            ax.annotate(f"{_fecha(f['inicio'])}: {pct(f['exceso'], 1)}", (f["inicio"], f["exceso"] * 100),
+                        xytext=(6, -4), textcoords="offset points", fontsize=8, color=INK, va="top",
+                        bbox=dict(fc="white", ec="none", pad=1))
+        ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{num(y, 0)} %"))
+        ax.margins(y=0.12)
+        _style(ax, f"{titulo}: LS gana en el {pct(r['pct_gana_ls'], 1)} de {r['n_ventanas']} ventanas")
+    fig.suptitle("Exceso de LS sobre DCA por mes de inicio (N = 12, efectivo al 0 %). "
+                 "Puntos: las 3 peores ventanas que no se solapan", x=0.01, ha="left", fontsize=11, color=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 def variantes() -> list[tuple[str, int, str]]:
     """Las 15 variantes pre-registradas: (serie, N, efectivo)."""
     v = [(serie, n, ef) for serie in ("world", "em") for n in (6, 12, 24) for ef in ("0%", "eonia_estr")]
@@ -137,6 +205,15 @@ def main() -> None:
     resumenes = {nombre: resumen(v) for nombre, v in ventanas.items()}
     print(pd.DataFrame(resumenes).to_string())
     print("\nVeredicto:", veredicto(resumenes["world"], resumenes["shiller"]))
+
+    FIGURAS.mkdir(exist_ok=True)
+    fig_histograma(ventanas["world"], "MSCI World (EUR), N = 12, efectivo al 0 %",
+                   FIGURAS / "histograma_exceso_world.png")
+    fig_exceso_por_inicio({"MSCI World (EUR)": ventanas["world"], "S&P 500 de Shiller (USD)": ventanas["shiller"]},
+                          FIGURAS / "exceso_por_inicio.png")
+    for nombre, v in ventanas.items():
+        print(f"Peores ventanas sin solapar ({nombre}):",
+              ", ".join(f"{_fecha(f['inicio'])} {pct(f['exceso'], 1)}" for _, f in peores_ventanas(v).iterrows()))
 
     # Sensibilidad: 15 variantes
     tablas, filas = [], []

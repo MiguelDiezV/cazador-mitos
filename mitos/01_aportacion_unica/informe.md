@@ -1,6 +1,6 @@
 # Mito 01: "Mejor meter todo de golpe que aportar cada mes"
 
-**Veredicto:** Mito / Cierto / Depende — <una frase con la cifra clave>
+**Veredicto:** TODO (Miguel): una frase con la cifra clave.
 
 ## 1. La afirmación
 "Si tienes el dinero, mejor meterlo todo de golpe que repartirlo en aportaciones mensuales."
@@ -22,16 +22,72 @@ Antecedente: Vanguard (2012), *Dollar-cost averaging just means taking risk late
 - **Sensibilidad:** N ∈ {6, 12, 24} × efectivo {0 %, EONIA/€STR} × {World, EM}, más Shiller solo con efectivo al 0 % (el fichero no trae tipo a corto). Total: 15 variantes.
 
 ## 3. Datos y periodo
-Fuente, periodo, divisa, dividendos reinvertidos, términos nominales o reales.
+Todos los datos se descargan con el código de [inversion-lab](https://github.com/MiguelDiezV/inversion-lab) (`src/inversion_lab/data.py`; fuentes y límites en su `data/README.md`). Descarga: 9–10 dic 2026.
+
+| serie | qué es | divisa | dividendos | meses usados |
+|---|---|---|---|---|
+| MSCI World (caso principal) | Proxy: 55 % SPY + 45 % EFA (rebalanceado a diario) hasta 2016, empalmado con el ETF URTH desde 2017-01-02 | EUR | Sí: cierre ajustado de Yahoo Finance | sep 2001 – nov 2026 (303) |
+| MSCI Emerging Markets | ETF EEM | EUR | Sí: cierre ajustado de Yahoo Finance | may 2003 – nov 2026 (283) |
+| S&P 500 de Shiller (robustez) | `ie_data.xls` de [shillerdata.com](https://shillerdata.com/); antes de 1926, reconstrucción de Cowles | USD | Sí: r_t = (P_t + D_t/12) / P_{t−1} − 1 | ene 1871 – sep 2026 (1.869) |
+| Efectivo (sensibilidad) | EONIA hasta 2019-09-30 y €STR desde 2019-10-01, del portal de datos del BCE (`EON.D.EONIA_TO.RATE`, `EST.B.EU000A2X2A25.WT`) | EUR | — | diario desde 1999 |
+
+- **Euros:** los ETF cotizan en USD y se convierten con el EUR/USD del mismo día (Yahoo; FRED antes de dic-2003 y donde Yahoo se desvía más de un 2 % de FRED). La rentabilidad en euros incluye el efecto divisa.
+- **Proxy de World antes de 2017:** frente a URTH en el periodo común, correlación mensual 0,994, tracking error 1,66 %/año y CAGR −0,39 %/año.
+- **Shiller:** P es la **media mensual** de los cierres diarios, no un cierre; D es el dividendo anual. Comprobado: el índice nominal deflactado por el CPI coincide con la columna "Real Total Return Price" del fichero (diferencia < 1e-14).
+- **Nominal y real:** World y EM son nominales en EUR; Shiller, nominal en USD. El exceso no cambia al deflactar, porque W_LS y W_DCA se miden en el mismo mes (con el efectivo al 0 % nominal).
+- **Meses:** para World y EM, el precio de cierre del primer día laborable de cada mes; se quitan el primer y el último mes si la serie diaria no los cubre enteros.
 
 ## 4. Método
-Estrategia frente a referencia, ventanas móviles, sin mirar al futuro, costes e impuestos.
+Capital C = 1 disponible en el mes t_0. Para cada ventana de N meses (precios P_0 … P_N):
+
+- **LS:** todo en t_0 → W_LS = P_N / P_0.
+- **DCA:** 1/N en t_0, …, t_{N−1}; lo pendiente espera en efectivo → W_DCA = Σ_{k=0}^{N−1} (1/N) · G(t_0, t_k) · P_N / P_k.
+- **Efectivo:** G = 1 al 0 %. Con EONIA/€STR, G = Π (1 + r_i/100 · d_i/360) (ACT/360, días naturales hasta el siguiente fixing, **sin suelo en 0**: con tipos negativos G < 1).
+- **Métrica:** exceso = W_LS / W_DCA − 1 en t_N. Desde t_N las dos carteras están invertidas en el mismo activo y el cociente ya no cambia.
+- **Ventanas:** una por cada mes de inicio con t_N dentro de la serie (meses − N), solapadas. Por eso no se calculan p-valores.
+- **Sin mirar al futuro:** las dos reglas son fijas (fecha y cantidad), no se estima ningún parámetro con los datos.
+- **Costes e impuestos:** no se incluyen.
+- **Veredicto:** la regla de la sección 2, programada en `veredicto()` con tests en los bordes (60 % exacto → Cierto, 40 % exacto → Mito, 59,9 % → Depende, mediana ≤ 0 → Depende). Un caso que la regla no cubría (World ≤ 40 % y Shiller cumpliendo la condición de Cierto) se fijó como **Depende** ("World y Shiller se contradicen") antes de la primera ejecución con datos reales.
+- **Reproducir:** `python mitos/01_aportacion_unica/analisis.py` genera `resultados/principal.csv`, `resultados/sensibilidad.csv` y las figuras.
 
 ## 5. Resultado
-1–2 gráficos y la tabla mínima.
+TODO (Miguel): texto del resultado.
+
+Figuras disponibles: `figuras/histograma_exceso_world.png` y `figuras/exceso_por_inicio.png`.
 
 ## 6. Sensibilidad
-Qué pasa al cambiar periodo, parámetros y mercado. Cuántas variantes se han probado.
+Se han probado las 15 variantes pre-registradas y ninguna más: World y EM × N ∈ {6, 12, 24} × efectivo {0 %, EONIA/€STR}, más Shiller × N ∈ {6, 12, 24} con efectivo al 0 % (el fichero no trae tipo a corto). Ventanas en `resultados/sensibilidad.csv`.
+
+| variante | ventanas | % gana LS | mediana del exceso | p5 del exceso |
+|---|---|---|---|---|
+| World, N = 6, 0 % | 297 | 68,0 % | +2,7 % | −8,0 % |
+| World, N = 6, EONIA/€STR | 297 | 67,0 % | +2,5 % | −8,4 % |
+| World, N = 12, 0 % *(principal)* | 291 | 73,9 % | +5,2 % | −14,3 % |
+| World, N = 12, EONIA/€STR | 291 | 71,1 % | +4,7 % | −15,8 % |
+| World, N = 24, 0 % | 279 | 82,1 % | +10,5 % | −21,4 % |
+| World, N = 24, EONIA/€STR | 279 | 79,6 % | +9,2 % | −24,0 % |
+| EM, N = 6, 0 % | 277 | 64,6 % | +2,5 % | −10,2 % |
+| EM, N = 6, EONIA/€STR | 277 | 63,5 % | +2,3 % | −10,1 % |
+| EM, N = 12, 0 % | 271 | 65,3 % | +4,0 % | −14,8 % |
+| EM, N = 12, EONIA/€STR | 271 | 63,5 % | +3,3 % | −14,7 % |
+| EM, N = 24, 0 % | 259 | 67,2 % | +6,1 % | −14,7 % |
+| EM, N = 24, EONIA/€STR | 259 | 67,2 % | +5,4 % | −16,5 % |
+| Shiller, N = 6, 0 % | 1.863 | 68,1 % | +2,3 % | −7,7 % |
+| Shiller, N = 12, 0 % *(robustez)* | 1.857 | 72,0 % | +4,6 % | −11,2 % |
+| Shiller, N = 24, 0 % | 1.845 | 75,4 % | +9,4 % | −14,6 % |
+
+- En las 15 variantes LS gana en más del 60 % de las ventanas y la mediana del exceso es positiva (mínimo: EM, N = 12, EONIA/€STR, 63,5 %).
+- Con el mismo activo y N, remunerar el efectivo baja el % de ventanas que gana LS entre 0 y 2,8 puntos y la mediana entre 0,2 y 1,3 puntos.
+- En las 5 combinaciones de serie y efectivo, la mediana sube con N. El % que gana LS también, salvo en EM con EONIA/€STR, donde pasa de 63,54 % (N = 6) a 63,47 % (N = 12).
 
 ## 7. Límites
-Lo que este análisis no dice.
+- **Ventanas solapadas:** las 291 ventanas de World salen de 25 años de datos; ventanas vecinas comparten 11 de sus 12 meses y no son observaciones independientes. Los porcentajes describen la historia, no son una probabilidad con intervalo de confianza.
+- **Cuando LS pierde, puede perder mucho:** el p5 del exceso es −14,3 % en World y −11,2 % en Shiller. Peores ventanas que no se solapan (N = 12, 0 %; puntos de `figuras/exceso_por_inicio.png`):
+  - World: abr 2002 (−24,6 %), sep 2008 (−22,6 %), sep 2007 (−11,6 %).
+  - Shiller: ago 1931 (−42,6 %), ago 1937 (−29,3 %), may 2008 (−28,1 %).
+  Este riesgo se informa, pero no entra en el veredicto (sección 2).
+- **World antes de 2017 es un proxy** (55 % SPY + 45 % EFA), y World y EM son ETF de EE. UU. en USD convertidos a euros, no los fondos UCITS que compraría un inversor español: la retención sobre dividendos y los costes son distintos.
+- **Shiller es S&P 500 en USD:** no es lo que vive un inversor en euros, el mercado de EE. UU. es el que mejor salió del siglo XX (sesgo de supervivencia) y antes de 1926 es la reconstrucción de Cowles. Su P es una media mensual: "comprar" es comprar al precio medio del mes, no un día concreto.
+- **EONIA/€STR es optimista para DCA:** es un tipo interbancario y antes de impuestos; un ahorrador cobra menos por su efectivo. Además, el empalme baja el tipo 8,5 pb de golpe el 2019-10-01 (el EONIA se calculaba entonces como €STR + 8,5 pb).
+- **Sin costes ni impuestos** en ninguna de las dos estrategias.
+- **Caso no previsto en la regla:** si World diera ≤ 40 % y Shiller cumpliera la condición de Cierto, el veredicto sería Depende. Se fijó antes de ver los datos; con estos resultados no se da (World 73,9 %).
