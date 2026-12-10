@@ -68,6 +68,38 @@ def ls_vs_dca(precios: pd.Series, n: int, tipo_efectivo=None) -> pd.DataFrame:
     return pd.DataFrame(filas, columns=["inicio", "w_ls", "w_dca", "exceso"])
 
 
+def resumen(df_ventanas: pd.DataFrame) -> dict:
+    """Resumen de las ventanas de ls_vs_dca. pct_gana_ls es una fracción (0–1), no un %:
+    k/n se compara de forma exacta con 0.6 y 0.4, y 100·k/n no (2/5·100 = 40.000000000000001)."""
+    exceso = df_ventanas["exceso"]
+    i_peor = exceso.idxmin()
+    return {
+        "n_ventanas": len(exceso),
+        "pct_gana_ls": int((exceso > 0).sum()) / len(exceso),
+        "mediana": exceso.median(),
+        "p5": exceso.quantile(0.05),
+        "peor_exceso": exceso[i_peor],
+        "fecha_peor": df_ventanas.loc[i_peor, "inicio"],
+    }
+
+
+def veredicto(res_world: dict, res_shiller: dict) -> str:
+    """Regla pre-registrada (informe.md, sección 2):
+      - Cierto: LS gana en >= 60 % de las ventanas y mediana > 0, en World y en Shiller.
+      - Mito: LS gana en <= 40 % en el caso principal (World)...
+        ...salvo que Shiller cumpla la condición de Cierto: World y Shiller se contradicen.
+      - Depende: cualquier otro caso.
+    """
+    def cumple_cierto(r):
+        return r["pct_gana_ls"] >= 0.6 and r["mediana"] > 0
+
+    if cumple_cierto(res_world) and cumple_cierto(res_shiller):
+        return "Cierto"
+    if res_world["pct_gana_ls"] <= 0.4 and not cumple_cierto(res_shiller):
+        return "Mito"
+    return "Depende"
+
+
 def main() -> None:
     raise NotImplementedError("Mito 01 pendiente")
 
