@@ -13,7 +13,7 @@ Antecedente: Vanguard (2012), *Dollar-cost averaging just means taking risk late
 - **Comparación:** un capital C disponible hoy. LS = invertirlo todo el primer día; DCA = C/N cada mes durante N meses, con el resto en efectivo. No es "ahorrar cada mes del sueldo".
 - **Métrica:** exceso = W_LS / W_DCA − 1 al final del mes N (a partir de ahí ambas carteras están totalmente invertidas en el mismo activo y el cociente no cambia).
 - **Caso principal:** MSCI World en EUR con dividendos, N = 12, efectivo al 0 %, una ventana por cada mes de inicio (solapadas: sin p-valores).
-- **Robustez:** S&P 500 de Shiller desde 1871, en términos reales.
+- **Robustez:** S&P 500 de Shiller desde 1871 (rentabilidad total nominal en USD; efectivo al 0 % nominal; el exceso es igual en nominal y en real porque ambas carteras se miden en el mismo mes).
 - **Veredicto** (H: "LS acaba con más dinero que DCA"):
   - **Cierto:** LS gana en ≥ 60 % de las ventanas y la mediana del exceso es > 0, en World y en Shiller.
   - **Mito:** LS gana en ≤ 40 % de las ventanas en el caso principal.
