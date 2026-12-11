@@ -28,10 +28,11 @@ Abajo están el plan completo y el estado actual. Cuando cerremos un mito, actua
 
 # Contexto: Cazador de mitos financieros
 
-## Estado actual (actualizado: 9 dic 2026)
-- `inversion-lab` (github.com/MiguelDiezV/inversion-lab): historial limpio (email noreply, sin datos reales), paquete instalable con `pip install -e ".[dev]"`, 77 tests en verde. Los informes mensuales reales están en .gitignore; en git solo está `informes/ejemplo_2026-11.md`. Pendiente: hacerlo público y fijarlo en el perfil.
-- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, privado): README, `plantilla/informe.md`, `mitos/01_aportacion_unica/` (con `analisis.py` sin implementar e `informe.md` con la plantilla) y un test que comprueba que inversion_lab está instalado.
-- Siguiente: **Mito 01**, del 21 dic al 10 ene.
+## Estado actual (actualizado: 11 dic 2026)
+- **Mito 01 cerrado el 10 dic 2026: Cierto.** LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %); se mantiene en las 15 variantes. Informe, figuras, resultados y `publicacion.md` en `mitos/01_aportacion_unica/`. Reproducible desde un clon limpio (comprobado el 11 dic; paso manual en el README: `scripts/fase1_datos.py` en inversion-lab).
+- `inversion-lab` (github.com/MiguelDiezV/inversion-lab, público): añadidos el cargador de Shiller (`load_shiller`) y la serie EONIA/€STR del BCE con su factor acumulado ACT/360 (`get_euro_overnight`, `cash_growth`). 87 tests en verde. Pendiente: fijarlo en el perfil.
+- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, **privado**): hay que hacerlo público antes de publicar el post, que enlaza al repo.
+- Siguiente: **Mito 02** ("Si te pierdes los 10 mejores días…").
 
 ## Qué reutilizo de inversion-lab
 Backtest núcleo + satélite con validación walk-forward sin mirar al futuro, XIRR, análisis de sensibilidad (28 variantes), fiscalidad, informe mensual. Resultado: el satélite "comprar barato" no se justifica (2014–2026, 100 €/mes: −0,99 pp de XIRR anual con Bitcoin, empate sin Bitcoin; solo gana en el 20 % de las ventanas de 3 años). Módulos en `src/inversion_lab/`: backtest, config, data, experiment, fiscal, fmt, metrics, monthly, report, signals, validate, walkforward.
