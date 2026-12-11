@@ -20,8 +20,25 @@ Sigue el pre-registro de informe.md, sección 2:
 import numpy as np
 import pandas as pd
 
+from inversion_lab.data import get_series
+
 DIAS_ANO = 365.25
 MODOS = ("mejores", "peores", "ambos")
+INICIO_DATOS = "1927-01-01"
+# Último cierre completo cuando se descargaron los datos (la descarga del 11 dic 2026 trae un precio
+# de mitad de sesión). Fija las ventanas para quien reproduzca el análisis otro día.
+FECHA_FIN = "2026-12-10"
+
+
+def cargar(ticker: str) -> pd.Series:
+    """Cierre diario de `ticker` (Yahoo, ajustado; caché de inversion-lab) hasta FECHA_FIN,
+    sin NaN ni fechas repetidas y ordenado. La fuente queda en serie.attrs["fuente"]."""
+    serie, fuente = get_series(ticker, start=INICIO_DATOS)
+    serie = serie.dropna()
+    serie = serie[~serie.index.duplicated(keep="last")].sort_index()
+    serie = serie[serie.index <= pd.Timestamp(FECHA_FIN)]
+    serie.attrs["fuente"] = fuente
+    return serie
 
 
 def cagr_natural(w: float, dias: float) -> float:
