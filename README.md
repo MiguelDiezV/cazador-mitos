@@ -20,6 +20,23 @@ pip install -e "../inversion-lab[dev]"
 python -m pytest
 ```
 
+## Reproducir
+
+Un paso manual: los precios de World y EM salen de `inversion-lab/data/processed/precios_eur.csv`, que no está en git (los precios de Yahoo no se redistribuyen). Se genera una vez desde la carpeta de inversion-lab:
+
+```bash
+cd ../inversion-lab
+python scripts/fase1_datos.py
+cd ../cazador-mitos
+python mitos/01_aportacion_unica/analisis.py
+```
+
+Shiller (`ie_data.xls`) y EONIA/€STR (BCE) se descargan solos la primera vez y quedan en caché en `inversion-lab/data/raw/`.
+El script regenera `resultados/*.csv` y `figuras/*.png` del mito.
+
+Comprobado el 11 dic 2026: con un clon limpio de este repo, un venv nuevo y la caché de datos de inversion-lab (Yahoo descargado el 9 dic 2026), los tests pasan y `principal.csv`, `sensibilidad.csv` y las figuras salen idénticos byte a byte.
+Con una descarga nueva de Yahoo las cifras pueden cambiar en decimales: Yahoo recalcula el cierre ajustado histórico al pagarse dividendos, y los datos llegan hasta la fecha de descarga.
+
 ## Estructura
 
 ```
