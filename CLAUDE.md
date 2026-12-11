@@ -31,7 +31,7 @@ Abajo están el plan completo y el estado actual. Cuando cerremos un mito, actua
 ## Estado actual (actualizado: 11 dic 2026)
 - **Mito 01 cerrado el 10 dic 2026: Cierto.** LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %); se mantiene en las 15 variantes. Informe, figuras, resultados y `publicacion.md` en `mitos/01_aportacion_unica/`. Reproducible desde un clon limpio (comprobado el 11 dic; paso manual en el README: `scripts/fase1_datos.py` en inversion-lab).
 - `inversion-lab` (github.com/MiguelDiezV/inversion-lab, público): añadidos el cargador de Shiller (`load_shiller`) y la serie EONIA/€STR del BCE con su factor acumulado ACT/360 (`get_euro_overnight`, `cash_growth`). 87 tests en verde. Pendiente: fijarlo en el perfil.
-- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, **privado**): hay que hacerlo público antes de publicar el post, que enlaza al repo.
+- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, público desde el 11 dic 2026). Pendiente: publicar el post de `publicacion.md` en LinkedIn.
 - Siguiente: **Mito 02** ("Si te pierdes los 10 mejores días…").
 
 ## Qué reutilizo de inversion-lab
