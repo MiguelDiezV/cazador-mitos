@@ -17,6 +17,8 @@ Sigue el pre-registro de informe.md, sección 2:
    ganancia} × 3 series (63 variantes existentes).
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -134,12 +136,16 @@ def analizar_ventanas(precios: pd.Series, anos: int, n: int) -> pd.DataFrame:
         r = tramo[1:] / tramo[:-1] - 1
         w_todo = tramo[-1] / tramo[0]
         dias = (fin - inicio).days
-        red = reducciones(w_todo, quitar_dias(r, n, "mejores"), dias)
+        w_sin = quitar_dias(r, n, "mejores")
+        red = reducciones(w_todo, w_sin, dias)
         red_ambos = reducciones(w_todo, quitar_dias(r, n, "ambos"), dias)
         filas.append({
             "inicio": inicio,
             "fin": fin,
             "W_todo": w_todo,
+            "W_sin": w_sin,
+            "CAGR_todo": cagr_natural(w_todo, dias),
+            "CAGR_sin": cagr_natural(w_sin, dias),
             **red,
             "R_cagr_ambos": red_ambos["R_cagr"],
             "pegados": pegados(r, n),
@@ -160,3 +166,71 @@ def veredicto(med_sp500tr: float, med_gspc: float) -> str:
     if med_sp500tr < 0.30 and med_gspc < 0.30:
         return "Mito"
     return "Depende"
+
+
+# ---------------------------------------------------------------------------
+# Caso principal del pre-registro
+# ---------------------------------------------------------------------------
+RESULTADOS = Path(__file__).parent / "resultados"
+SERIES_PRINCIPALES = {"sp500tr": "^SP500TR", "gspc": "^GSPC"}
+ANOS_PRINCIPAL = 20
+N_PRINCIPAL = 10
+COLUMNAS_PRINCIPAL = ["inicio", "fin", "W_todo", "W_sin", "CAGR_todo", "CAGR_sin", "R_cagr"]
+
+
+def _fecha(t: pd.Timestamp) -> str:
+    return str(t.date())
+
+
+def resumen_principal(df: pd.DataFrame) -> dict:
+    """Mediana, cuartiles y extremos de R_cagr sobre las ventanas válidas (W_todo > 1)."""
+    excluidas = df[df["W_todo"] <= 1]
+    validas = df[df["W_todo"] > 1]
+    r = validas["R_cagr"]
+    return {
+        "n_ventanas": len(df),
+        "n_excluidas": len(excluidas),
+        "excluidas_primera": excluidas["inicio"].min() if len(excluidas) else None,
+        "excluidas_ultima": excluidas["inicio"].max() if len(excluidas) else None,
+        "mediana": r.median(),
+        "p25": r.quantile(0.25),
+        "p75": r.quantile(0.75),
+        "min": r.min(),
+        "inicio_min": validas.loc[r.idxmin(), "inicio"],
+        "max": r.max(),
+        "inicio_max": validas.loc[r.idxmax(), "inicio"],
+        "med_cagr_todo": validas["CAGR_todo"].median(),
+        "med_cagr_sin": validas["CAGR_sin"].median(),
+    }
+
+
+def imprimir_resumen(ticker: str, s: dict, df: pd.DataFrame) -> None:
+    print(f"\n{ticker}: ventanas de {ANOS_PRINCIPAL} años, n = {N_PRINCIPAL}")
+    print(f"  Ventanas: {s['n_ventanas']}  (inicios {_fecha(df['inicio'].iloc[0])} … {_fecha(df['inicio'].iloc[-1])})")
+    if s["n_excluidas"]:
+        print(
+            f"  Excluidas por W_todo <= 1: {s['n_excluidas']} "
+            f"(inicios de {_fecha(s['excluidas_primera'])} a {_fecha(s['excluidas_ultima'])})"
+        )
+    else:
+        print("  Excluidas por W_todo <= 1: 0")
+    print(f"  R_cagr (válidas): mediana {s['mediana']:.1%}   p25 {s['p25']:.1%}   p75 {s['p75']:.1%}")
+    print(f"    mín {s['min']:.1%} (inicio {_fecha(s['inicio_min'])})   máx {s['max']:.1%} (inicio {_fecha(s['inicio_max'])})")
+    print(f"  Mediana CAGR_todo {s['med_cagr_todo']:.2%}   mediana CAGR_sin10 {s['med_cagr_sin']:.2%}")
+
+
+def main() -> None:
+    RESULTADOS.mkdir(exist_ok=True)
+    resumenes = {}
+    for nombre, ticker in SERIES_PRINCIPALES.items():
+        df = analizar_ventanas(cargar(ticker), ANOS_PRINCIPAL, N_PRINCIPAL)[COLUMNAS_PRINCIPAL]
+        df.to_csv(RESULTADOS / f"principal_{nombre}.csv", index=False, float_format="%.10g")
+        resumenes[nombre] = resumen_principal(df)
+        imprimir_resumen(ticker, resumenes[nombre], df)
+
+    v = veredicto(resumenes["sp500tr"]["mediana"], resumenes["gspc"]["mediana"])
+    print(f"\nVeredicto (pre-registro): {v}")
+
+
+if __name__ == "__main__":
+    main()
