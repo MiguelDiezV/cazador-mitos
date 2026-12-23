@@ -19,10 +19,13 @@ Sigue el pre-registro de informe.md, sección 2:
 
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from inversion_lab.data import get_series, load_shiller
+from inversion_lab.fmt import num, pct
+from inversion_lab.report import COLOR_A, COLOR_B, INK, INK_2, NEUTRAL, _style
 
 DIAS_ANO = 365.25
 MODOS = ("mejores", "peores", "ambos")
@@ -162,7 +165,8 @@ def analizar_ventanas(precios: pd.Series, anos: int, n: int) -> pd.DataFrame:
         dias = (fin - inicio).days
         w_sin = quitar_dias(r, n, "mejores")
         red = reducciones(w_todo, w_sin, dias)
-        red_ambos = reducciones(w_todo, quitar_dias(r, n, "ambos"), dias)
+        w_ambos = quitar_dias(r, n, "ambos")
+        red_ambos = reducciones(w_todo, w_ambos, dias)
         filas.append({
             "inicio": inicio,
             "fin": fin,
@@ -170,6 +174,7 @@ def analizar_ventanas(precios: pd.Series, anos: int, n: int) -> pd.DataFrame:
             "W_sin": w_sin,
             "CAGR_todo": cagr_natural(w_todo, dias),
             "CAGR_sin": cagr_natural(w_sin, dias),
+            "CAGR_ambos": cagr_natural(w_ambos, dias),
             **red,
             "R_cagr_ambos": red_ambos["R_cagr"],
             "pegados": pegados(r, n),
@@ -346,6 +351,90 @@ def imprimir_diagnosticos(principal: dict[str, pd.DataFrame]) -> None:
               f"mín {c.min():.2%} ({c.idxmin()})   mediana {c.median():.2%}   máx {c.max():.2%} ({c.idxmax()})")
 
 
+# ---------------------------------------------------------------------------
+# Figuras
+# ---------------------------------------------------------------------------
+FIGURAS = Path(__file__).parent / "figuras"
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _mes(t: pd.Timestamp) -> str:
+    return f"{MESES[t.month - 1]} {t.year}"
+
+
+def _periodo(df: pd.DataFrame) -> str:
+    return f"inicios {_mes(df['inicio'].iloc[0])} – {_mes(df['inicio'].iloc[-1])}"
+
+
+def _guardar(fig, pie: str, path: Path) -> None:
+    fig.tight_layout()
+    fig.text(0.01, -0.01, pie, ha="left", va="top", fontsize=8, color=INK_2, linespacing=1.4)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_distribucion(sp: pd.DataFrame, gs: pd.DataFrame, path: Path) -> None:
+    """Histograma de R_cagr. En % de las ventanas válidas de cada serie: ^GSPC tiene 4 veces más."""
+    x_sp, x_gs = (df["R_cagr"].dropna().to_numpy() * 100 for df in (sp, gs))
+    fuera_sp, fuera_gs = (int(((x < 0) | (x > 100)).sum()) for x in (x_sp, x_gs))
+    mediana = np.median(x_sp)
+    bins = np.arange(0, 100.1, 2.5)   # 30 y 45 son bordes: ninguna barra mezcla dos veredictos
+    fig, ax = plt.subplots(figsize=(8.5, 4.2))
+    ax.hist(x_gs, bins=bins, weights=np.full(len(x_gs), 100 / len(x_gs)), color=NEUTRAL, alpha=0.45,
+            edgecolor="white", linewidth=1, label="^GSPC, sin dividendos (referencia)")
+    ax.hist(x_sp, bins=bins, weights=np.full(len(x_sp), 100 / len(x_sp)), color=COLOR_A,
+            edgecolor="white", linewidth=1, label="^SP500TR, con dividendos (principal)")
+    # contorno de ^GSPC por encima: donde ^SP500TR es más alto, su barra taparía la gris
+    ax.hist(x_gs, bins=bins, weights=np.full(len(x_gs), 100 / len(x_gs)), histtype="step", color=NEUTRAL, lw=1.2)
+    ax.set_ylim(0, ax.get_ylim()[1] * 1.12)
+    for x, texto, lado in ((30, "Mito: < 30 %", "right"), (45, "Cierto: ≥ 45 %", "left")):
+        ax.axvline(x, color=INK_2, lw=1.2, ls=(0, (4, 2)))
+        ax.annotate(texto, (x, 1), xycoords=("data", "axes fraction"), textcoords="offset points",
+                    xytext=(-5 if lado == "right" else 5, -2), ha=lado, va="top", fontsize=9, color=INK)
+    ax.axvline(mediana, color=COLOR_B, lw=2)
+    ax.annotate(f"mediana\n{num(mediana, 1)} %", (mediana, 1), xycoords=("data", "axes fraction"),
+                xytext=(-5, -2), textcoords="offset points", ha="right", va="top", fontsize=9, color=INK)
+    ax.set_xlim(0, 100)
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{num(v, 0)} %"))
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{num(v, 0)} %"))
+    ax.set_xlabel("parte de la rentabilidad anualizada que se pierde sin los 10 mejores días (R)", color=INK_2, fontsize=9)
+    ax.set_ylabel("% de las ventanas de cada serie", color=INK_2, fontsize=9)
+    _style(ax, f"Sin los 10 mejores días se pierde un {num(mediana, 1)} % (mediana) de la rentabilidad anual: "
+               f"no llega a «Cierto»")
+    ax.legend(frameon=False, fontsize=9, loc="center right", labelcolor=INK)
+    _guardar(fig, (
+        f"Ventanas de {ANOS_PRINCIPAL} años, una por mes. ^SP500TR: {len(x_sp)}, {_periodo(sp)}. "
+        f"^GSPC: {len(x_gs)} válidas, {_periodo(gs[gs['W_todo'] > 1])}.\n"
+        f"Fuera del eje (R > 100 %): {fuera_gs} ventanas de ^GSPC y {fuera_sp} de ^SP500TR. "
+        f"Otras {int((gs['W_todo'] <= 1).sum())} de ^GSPC no tienen R (acabaron en pérdidas, sin contar dividendos).\n"
+        f"Fuente: Yahoo Finance, cierres diarios en USD hasta el 10 dic 2026. Sin costes ni impuestos."), path)
+
+
+def fig_mejores_y_peores(sp: pd.DataFrame, path: Path) -> None:
+    """CAGR de cada ventana de ^SP500TR: con todos los días, sin los mejores y sin mejores ni peores."""
+    fig, ax = plt.subplots(figsize=(8.5, 4.4))
+    lineas = (
+        ("CAGR_ambos", "sin los 10 mejores ni los 10 peores", INK_2, 1.6),
+        ("CAGR_todo", "siempre invertido", COLOR_A, 2),
+        ("CAGR_sin", "sin los 10 mejores", COLOR_B, 2),
+    )
+    for columna, etiqueta, color, lw in lineas:
+        ax.plot(sp["inicio"], sp[columna] * 100, color=color, lw=lw, 
+                label=f"{etiqueta} (mediana {pct(sp[columna].median(), 1)})")
+    ax.set_ylim(0, None)
+    ax.margins(x=0.01)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{num(v, 0)} %"))
+    ax.set_xlabel("mes en que empieza la ventana de 20 años", color=INK_2, fontsize=9)
+    ax.set_ylabel("rentabilidad anualizada (CAGR)", color=INK_2, fontsize=9)
+    _style(ax, "Sin los 10 mejores días, la rentabilidad anual cae casi a la mitad.\n"
+               "Sin los mejores y los peores, apenas cambia")
+    ax.legend(frameon=False, fontsize=9, loc="lower left", labelcolor=INK)
+    _guardar(fig, (
+        f"S&P 500 con dividendos (^SP500TR), {len(sp)} ventanas de {ANOS_PRINCIPAL} años, {_periodo(sp)}. "
+        f"Perderse un día = 0 % ese día.\n"
+        f"Fuente: Yahoo Finance, cierres diarios en USD hasta el 10 dic 2026. Sin costes ni impuestos."), path)
+
+
 def main() -> None:
     RESULTADOS.mkdir(exist_ok=True)
     series = {ticker: cargar(ticker) for ticker in SERIES}
@@ -365,6 +454,10 @@ def main() -> None:
     for ticker, df in principal.items():
         imprimir_trampa(ticker, series[ticker], df)
     imprimir_diagnosticos(principal)
+
+    FIGURAS.mkdir(exist_ok=True)
+    fig_distribucion(principal["^SP500TR"], principal["^GSPC"], FIGURAS / "distribucion_r.png")
+    fig_mejores_y_peores(principal["^SP500TR"], FIGURAS / "mejores_y_peores.png")
 
 
 if __name__ == "__main__":
