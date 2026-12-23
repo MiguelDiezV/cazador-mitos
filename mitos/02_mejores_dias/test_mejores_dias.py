@@ -5,9 +5,12 @@ import pytest
 from analisis import (
     analizar_ventanas,
     cagr_natural,
+    cagr_shiller,
+    emparejar,
     pegados,
     quitar_dias,
     reducciones,
+    tramo,
     ventanas,
     veredicto,
 )
@@ -171,3 +174,32 @@ def test_veredicto_nan_es_error():
         veredicto(np.nan, 0.5)
     with pytest.raises(ValueError):
         veredicto(0.5, np.nan)
+
+
+# --- sensibilidad, trampa y diagnósticos --------------------------------------
+
+@pytest.mark.parametrize(
+    "mediana, esperado", [(0.45, ">=45"), (0.449, "30-45"), (0.30, "30-45"), (0.299, "<30"), (-0.1, "<30")]
+)
+def test_tramo_bordes(mediana, esperado):
+    assert tramo(mediana) == esperado
+
+
+def test_emparejar_fechas_y_mismo_criterio_que_pegados():
+    r = _r_pegados()
+    fechas = pd.bdate_range("2020-01-01", periods=len(r) + 1)
+    precios = pd.Series(100 * np.concatenate([[1.0], np.cumprod(1 + r)]), index=fechas)
+    pares = emparejar(precios, 2)
+    # r[i] es la rentabilidad de la sesión fechas[i + 1]
+    assert list(pares["mejor"]) == [fechas[6], fechas[21]]
+    assert list(pares["peor"]) == [fechas[9], fechas[28]]
+    assert list(pares["sesiones"]) == [3, 7]
+    assert pares["pegado"].sum() == pegados(r, 2) == 1
+
+
+def test_cagr_shiller():
+    meses = pd.date_range("2000-01-01", periods=37, freq="MS")
+    serie = pd.Series(1.10 ** (np.arange(37) / 12), index=meses)
+    res = cagr_shiller(serie, "2000-01", "2001-01", 2)
+    assert len(res) == 13
+    assert res.to_numpy() == pytest.approx(0.10)

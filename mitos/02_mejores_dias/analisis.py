@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from inversion_lab.data import get_series
+from inversion_lab.data import get_series, load_shiller
 
 DIAS_ANO = 365.25
 MODOS = ("mejores", "peores", "ambos")
@@ -122,6 +122,30 @@ def pegados(r: np.ndarray, n: int, k: int = 5) -> int:
     return int((distancia <= k).sum())
 
 
+def emparejar(precios: pd.Series, n: int, k: int = 5) -> pd.DataFrame:
+    """Los n mejores días de la serie, cada uno con el más cercano de los n peores.
+
+    `sesiones` = posición del peor − posición del mejor (negativo: el peor día fue antes).
+    `pegado` = |sesiones| <= k, el mismo criterio que `pegados`.
+    """
+    r = precios.pct_change().dropna()
+    v = r.to_numpy(dtype=float)
+    mejores = _posiciones(v, n, "mejores")
+    mejores = mejores[np.argsort(-v[mejores])]
+    peores = _posiciones(v, n, "peores")
+    dif = peores[None, :] - mejores[:, None]
+    cercano = np.abs(dif).argmin(axis=1)
+    sesiones = dif[np.arange(n), cercano]
+    return pd.DataFrame({
+        "mejor": r.index[mejores],
+        "r_mejor": v[mejores],
+        "peor": r.index[peores[cercano]],
+        "r_peor": v[peores[cercano]],
+        "sesiones": sesiones,
+        "pegado": np.abs(sesiones) <= k,
+    })
+
+
 def analizar_ventanas(precios: pd.Series, anos: int, n: int) -> pd.DataFrame:
     """Una fila por ventana: se entra al cierre de `inicio` y se sale al cierre de `fin`.
 
@@ -219,17 +243,128 @@ def imprimir_resumen(ticker: str, s: dict, df: pd.DataFrame) -> None:
     print(f"  Mediana CAGR_todo {s['med_cagr_todo']:.2%}   mediana CAGR_sin10 {s['med_cagr_sin']:.2%}")
 
 
+# ---------------------------------------------------------------------------
+# Sensibilidad, trampa y diagnósticos (no cambian el veredicto)
+# ---------------------------------------------------------------------------
+SERIES = {"^SP500TR": (10, 20, 30), "^GSPC": (10, 20, 30), "EUNL.DE": (10,)}  # ventanas que existen
+DIAS_QUITADOS = (5, 10, 20)
+LECTURAS = {"cagr": "R_cagr", "riqueza": "R_riqueza", "ganancia": "R_ganancia"}
+
+
+def tramo(mediana: float) -> str:
+    """En qué lado de los umbrales del pre-registro cae la mediana."""
+    if np.isnan(mediana):
+        raise ValueError("mediana NaN")
+    if mediana >= 0.45:
+        return ">=45"
+    return "<30" if mediana < 0.30 else "30-45"
+
+
+def sensibilidad(series: dict[str, pd.Series]) -> pd.DataFrame:
+    """Una fila por variante: serie × ventana × días quitados × lectura.
+
+    R_cagr y R_ganancia no existen si W_todo <= 1 (NaN: excluidas). R_riqueza existe siempre,
+    así que usa todas las ventanas.
+    """
+    filas = []
+    for ticker, lista_anos in SERIES.items():
+        for anos in lista_anos:
+            for n in DIAS_QUITADOS:
+                df = analizar_ventanas(series[ticker], anos, n)
+                for lectura, columna in LECTURAS.items():
+                    x = df[columna].dropna()
+                    filas.append({
+                        "serie": ticker,
+                        "anos": anos,
+                        "n": n,
+                        "lectura": lectura,
+                        "ventanas": len(df),
+                        "excluidas": len(df) - len(x),
+                        "mediana": x.median(),
+                        "p25": x.quantile(0.25),
+                        "p75": x.quantile(0.75),
+                        "tramo": tramo(x.median()),
+                    })
+    return pd.DataFrame(filas)
+
+
+def imprimir_sensibilidad(sens: pd.DataFrame) -> None:
+    print(f"\n=== Sensibilidad: {len(sens)} variantes. Medianas con n = {N_PRINCIPAL} ===")
+    print(f"{'serie':<10}{'años':>5}{'ventanas':>10}{'excl.':>7}" + "".join(f"{x:>18}" for x in LECTURAS))
+    for (ticker, anos), g in sens[sens["n"] == N_PRINCIPAL].groupby(["serie", "anos"], sort=False):
+        g = g.set_index("lectura")
+        celdas = "".join(f"{g.loc[x, 'mediana']:>10.1%} {g.loc[x, 'tramo']:<7}" for x in LECTURAS)
+        print(f"{ticker:<10}{anos:>5}{g['ventanas'].iloc[0]:>10}{g.loc['cagr', 'excluidas']:>7}{celdas}")
+    print("(excl.: ventanas con W_todo <= 1, fuera de cagr y ganancia; riqueza usa todas)")
+    print("\nVariantes por tramo de la mediana:")
+    print(pd.crosstab([sens["lectura"], sens["n"]], sens["tramo"]).to_string())
+
+
+def imprimir_trampa(ticker: str, precios: pd.Series, df: pd.DataFrame) -> None:
+    validas = df[df["W_todo"] > 1]
+    print(f"\n=== Trampa: {ticker}, {ANOS_PRINCIPAL} años, n = {N_PRINCIPAL} ===")
+    print(f"  Pegados por ventana: mediana {df['pegados'].median():.0f} de {N_PRINCIPAL}; "
+          f"ventanas con >= 5: {(df['pegados'] >= 5).mean():.1%} de {len(df)}")
+    print(f"  Mediana de R_cagr sin mejores NI peores: {validas['R_cagr_ambos'].median():.1%} "
+          f"({len(validas)} válidas; solo sin mejores: {validas['R_cagr'].median():.1%})")
+    pares = emparejar(precios, N_PRINCIPAL)
+    print(f"  Serie completa ({_fecha(precios.index[0])} … {_fecha(precios.index[-1])}): "
+          f"{pares['pegado'].sum()} de {N_PRINCIPAL} mejores días a <= 5 sesiones de uno de los {N_PRINCIPAL} peores")
+    for f in pares.itertuples():
+        print(f"    {_fecha(f.mejor)} {f.r_mejor:+7.2%}   peor más cercano {_fecha(f.peor)} {f.r_peor:+7.2%}   "
+              f"{f.sesiones:+6d} sesiones{'   PEGADO' if f.pegado else ''}")
+
+
+def cagr_shiller(columna: pd.Series, desde: str, hasta: str, anos: int) -> pd.Series:
+    """CAGR de las ventanas mensuales de `anos` años que empiezan entre `desde` y `hasta` (AAAA-MM)."""
+    s = columna.copy()
+    s.index = s.index.to_period("M")
+    inicios = pd.period_range(desde, hasta, freq="M")
+    fines = inicios + 12 * anos
+    w = s.loc[fines].to_numpy() / s.loc[inicios].to_numpy()
+    return pd.Series(w ** (1 / anos) - 1, index=inicios)
+
+
+def imprimir_diagnosticos(principal: dict[str, pd.DataFrame]) -> None:
+    sp, gs = principal["^SP500TR"], principal["^GSPC"]
+    mismas = gs[gs["inicio"].between(sp["inicio"].min(), sp["inicio"].max())]
+    print("\n=== Diagnóstico: ¿dividendos o periodo? (mediana de R_cagr) ===")
+    print(f"  ^SP500TR, inicios 1988-02 … 2006-12:          {sp['R_cagr'].median():.1%}  ({len(sp)} ventanas)")
+    print(f"  ^GSPC, los mismos inicios:                    {mismas['R_cagr'].median():.1%}  "
+          f"({len(mismas)} ventanas, {mismas['R_cagr'].isna().sum()} excluidas)")
+    print(f"  ^GSPC, todos los inicios:                     {gs['R_cagr'].median():.1%}  ({gs['R_cagr'].notna().sum()} válidas)")
+    print(f"  Ventana a ventana, R(^GSPC) > R(^SP500TR) en: "
+          f"{(mismas['R_cagr'].to_numpy() > sp['R_cagr'].to_numpy()).mean():.1%}")
+
+    excluidas = gs.loc[gs["W_todo"] <= 1, "inicio"].dt.to_period("M")
+    desde, hasta = str(excluidas.min()), str(excluidas.max())
+    shiller = load_shiller()
+    print(f"\n=== Diagnóstico: las {len(excluidas)} excluidas de ^GSPC con Shiller (nominal, {desde} … {hasta}) ===")
+    for nombre, col in (("con dividendos", "tr_nominal"), ("solo precio (control)", "price")):
+        c = cagr_shiller(shiller[col], desde, hasta, ANOS_PRINCIPAL)
+        print(f"  {nombre:<22} CAGR > 0 en {(c > 0).sum()} de {len(c)}   "
+              f"mín {c.min():.2%} ({c.idxmin()})   mediana {c.median():.2%}   máx {c.max():.2%} ({c.idxmax()})")
+
+
 def main() -> None:
     RESULTADOS.mkdir(exist_ok=True)
-    resumenes = {}
+    series = {ticker: cargar(ticker) for ticker in SERIES}
+    principal, resumenes = {}, {}
     for nombre, ticker in SERIES_PRINCIPALES.items():
-        df = analizar_ventanas(cargar(ticker), ANOS_PRINCIPAL, N_PRINCIPAL)[COLUMNAS_PRINCIPAL]
-        df.to_csv(RESULTADOS / f"principal_{nombre}.csv", index=False, float_format="%.10g")
+        df = principal[ticker] = analizar_ventanas(series[ticker], ANOS_PRINCIPAL, N_PRINCIPAL)
+        df[COLUMNAS_PRINCIPAL].to_csv(RESULTADOS / f"principal_{nombre}.csv", index=False, float_format="%.10g")
         resumenes[nombre] = resumen_principal(df)
         imprimir_resumen(ticker, resumenes[nombre], df)
 
     v = veredicto(resumenes["sp500tr"]["mediana"], resumenes["gspc"]["mediana"])
     print(f"\nVeredicto (pre-registro): {v}")
+
+    sens = sensibilidad(series)
+    sens.to_csv(RESULTADOS / "sensibilidad.csv", index=False, float_format="%.10g")
+    imprimir_sensibilidad(sens)
+    for ticker, df in principal.items():
+        imprimir_trampa(ticker, series[ticker], df)
+    imprimir_diagnosticos(principal)
 
 
 if __name__ == "__main__":
