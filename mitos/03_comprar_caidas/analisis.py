@@ -21,16 +21,73 @@ Sigue el pre-registro de informe.md, sección 2 (27 dic 2026, antes de mirar dat
 8. Sensibilidad (18 variantes): caída {5, 10, 20 %} × ventana {10, 20 años} × efectivo
    {remunerado, 0 %} en EE. UU. (12) y caída {5, 10, 20 %} × 10 años × efectivo en World (6).
 
-Este archivo solo tiene las funciones; la carga de datos y el informe van en un paso posterior.
+Datos (aclaración del 27 dic 2026, tras validarlos y antes de calcular resultados):
+- EE. UU.: mercado con dividendos (tr_mkt) y letra a 1 mes (cash) de Kenneth French
+  (inversion_lab.data.load_french_daily), con el tipo diario reconstruido desde el fichero
+  mensual. En USD, hasta FECHA_FIN_EEUU.
+- World: MSCI World en EUR con dividendos (load_prices()["world"]) y EONIA/€STR
+  (get_euro_overnight), capitalizado ACT/360 sin suelo en 0. Hasta FECHA_FIN_WORLD.
+
+Uso (desde la raíz del repo): python mitos/03_comprar_caidas/analisis.py
 """
 
 import numpy as np
 import pandas as pd
 
 from inversion_lab.backtest import contribution_dates
+from inversion_lab.data import cash_growth, get_euro_overnight, load_french_daily, load_prices
 
 DIAS_MES = 30.4375  # 365,25 / 12
 TOLERANCIA = 1e-12  # 90/100 − 1 no es exactamente −0,10 en coma flotante
+# Última sesión de cada serie en la descarga usada (French 202610; inversion-lab del 9 dic 2026).
+# Fija las ventanas para quien lo reproduzca otro día.
+FECHA_FIN_EEUU = "2026-10-30"
+FECHA_FIN_WORLD = "2026-12-09"
+
+
+# --- Datos -------------------------------------------------------------------------
+
+def cortar(serie: pd.Series, fecha_fin: str, nombre: str) -> pd.Series:
+    """`serie` hasta `fecha_fin` incluida. ValueError si los datos no llegan a esa fecha."""
+    fin = pd.Timestamp(fecha_fin)
+    if serie.index[-1] < fin:
+        raise ValueError(f"{nombre}: los datos acaban el {serie.index[-1].date()} y el análisis "
+                         f"necesita llegar al {fin.date()}. Actualiza la descarga o revisa la fecha de fin.")
+    return serie[serie.index <= fin]
+
+
+def cargar_eeuu() -> tuple[pd.Series, pd.Series]:
+    """(precios, efectivo) de EE. UU.: tr_mkt y cash de French, hasta FECHA_FIN_EEUU."""
+    d = load_french_daily()
+    precios = cortar(d["tr_mkt"], FECHA_FIN_EEUU, "French (EE. UU.)").rename("eeuu")
+    efectivo = d["cash"].loc[precios.index].rename("efectivo_eeuu")
+    return precios, efectivo
+
+
+def indice_efectivo(tipos: pd.Series, fechas: pd.DatetimeIndex) -> pd.Series:
+    """Índice acumulado G del efectivo en el calendario `fechas`, con G = 1 en la primera.
+
+    G_i = G_{i−1} · cash_growth(tipos, fechas[i−1], fechas[i]) (ACT/360, sin suelo en 0; fines de
+    semana y festivos con el último tipo publicado). ValueError si los tipos no cubren el periodo.
+    """
+    tipos = tipos.dropna().sort_index()
+    if len(fechas) > 1 and tipos.index[-1] < fechas[-2]:
+        raise ValueError(f"Los tipos acaban el {tipos.index[-1].date()} y el índice de efectivo "
+                         f"necesita un tipo del {fechas[-2].date()}")
+    g = np.ones(len(fechas))
+    for i in range(1, len(fechas)):
+        g[i] = g[i - 1] * cash_growth(tipos, fechas[i - 1], fechas[i])
+    return pd.Series(g, index=fechas)
+
+
+def cargar_world() -> tuple[pd.Series, pd.Series]:
+    """(precios, efectivo) de World: MSCI World en EUR y EONIA/€STR, hasta FECHA_FIN_WORLD."""
+    precios = cortar(load_prices()["world"].dropna(), FECHA_FIN_WORLD, "MSCI World (EUR)").rename("world")
+    efectivo = indice_efectivo(get_euro_overnight(), precios.index).rename("efectivo_world")
+    return precios, efectivo
+
+
+# --- Reglas y métricas ---------------------------------------------------------------
 
 
 def senal_caida(precios: pd.Series, umbral: float) -> pd.Series:

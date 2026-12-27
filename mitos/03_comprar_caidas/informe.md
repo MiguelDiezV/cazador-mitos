@@ -54,3 +54,5 @@ Casi nunca dice cuánto es "una caída" ni de dónde sale el dinero. Aquí hay q
 - Sin costes ni impuestos. Ninguna de las dos estrategias vende.
 
 *Aclaración (27 dic 2026), antes de descargar o mirar ningún dato:* los empates tampoco entran en la mediana del exceso: el % de ventanas ganadas y la mediana se calculan sobre las mismas ventanas. Cada ventana va de la primera sesión de un mes a la primera del mismo mes 10 años después; ese último día se valora, pero no se aporta.
+
+*Aclaración (27 dic 2026), después de validar los datos y antes de calcular ningún resultado:* el tipo diario de French viene redondeado a dos decimales y, con tipos bajos, sale 0. Se reconstruye desde su fichero mensual, (1 + RF_mes)^(1/sesiones del mes) − 1, y se usa también para obtener el mercado, (Mkt−RF) + RF. Con ello, la diferencia del mercado con el fichero mensual baja de −9,3 a +1,1 pb al año.

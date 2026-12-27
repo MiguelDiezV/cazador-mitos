@@ -5,6 +5,8 @@ import pytest
 from analisis import (
     DIAS_MES,
     analizar_ventanas,
+    cortar,
+    indice_efectivo,
     resumen,
     senal_caida,
     simular,
@@ -272,3 +274,55 @@ def test_veredicto_series_contradictorias():
     assert veredicto(_r(0.8, 0.05), _r(0.2, -0.05)) == "Depende"
     assert veredicto(_r(0.2, -0.05), _r(0.8, 0.05)) == "Depende"
     assert veredicto(_r(0.3, 0.02), _r(0.3, -0.02)) == "Depende"  # gana poco pero mediana > 0
+
+
+# --- Índice de efectivo en euros (ACT/360) y corte de datos ---------------------------
+
+def _tipos(valores: dict) -> pd.Series:
+    return pd.Series(list(valores.values()), index=pd.to_datetime(list(valores)), dtype=float)
+
+
+def test_indice_efectivo_tipo_constante():
+    # Lunes 1 a viernes 5 de enero de 2024, todos los días al 3,6 %: 4 noches de 1 día.
+    fechas = pd.bdate_range("2024-01-01", "2024-01-05")
+    g = indice_efectivo(_tipos({d: 3.6 for d in fechas}), fechas)
+    assert g.iloc[0] == 1.0
+    assert g.tolist() == pytest.approx([(1 + 0.036 / 360) ** k for k in range(5)], rel=1e-12)
+    assert g.index.equals(fechas)
+
+
+def test_indice_efectivo_fin_de_semana_cuenta_tres_dias():
+    # Del viernes 5 al lunes 8: 3 días naturales con el tipo del viernes.
+    fechas = pd.DatetimeIndex(["2024-01-04", "2024-01-05", "2024-01-08"])
+    g = indice_efectivo(_tipos({"2024-01-04": 3.6, "2024-01-05": 7.2, "2024-01-08": 1.0}), fechas)
+    assert g.iloc[1] == pytest.approx(1 + 0.036 / 360, rel=1e-12)
+    assert g.iloc[2] / g.iloc[1] == pytest.approx(1 + 0.072 * 3 / 360, rel=1e-12)
+
+
+def test_indice_efectivo_tipo_negativo_sin_suelo():
+    fechas = pd.bdate_range("2020-01-06", "2020-01-13")  # lunes a lunes: 7 días naturales
+    g = indice_efectivo(_tipos({d: -0.5 for d in fechas}), fechas)
+    assert g.iloc[-1] == pytest.approx((1 - 0.005 / 360) ** 4 * (1 - 0.005 * 3 / 360), rel=1e-12)
+    assert (g.diff().dropna() < 0).all()
+
+
+def test_indice_efectivo_festivo_sin_tipo_usa_el_anterior():
+    # El miércoles hay sesión en el calendario de precios pero no tipo: se aplica el del martes.
+    # Como el índice se encadena sesión a sesión, el martes capitaliza dos noches compuestas,
+    # (1 + r/360)², no 1 + 2r/360 como daría una sola llamada de martes a jueves (dif. ~ r²).
+    fechas = pd.bdate_range("2024-01-01", "2024-01-04")
+    g = indice_efectivo(_tipos({"2024-01-01": 3.6, "2024-01-02": 7.2, "2024-01-04": 1.0}), fechas)
+    assert g.iloc[-1] == pytest.approx((1 + 0.036 / 360) * (1 + 0.072 / 360) ** 2, rel=1e-12)
+
+
+def test_indice_efectivo_sin_tipos_suficientes_da_error():
+    fechas = pd.bdate_range("2024-01-01", "2024-01-10")
+    with pytest.raises(ValueError, match="tipos acaban"):
+        indice_efectivo(_tipos({"2024-01-01": 3.6, "2024-01-02": 3.6}), fechas)
+
+
+def test_cortar_hasta_la_fecha_y_error_si_no_llega():
+    s = pd.Series(1.0, index=pd.bdate_range("2026-10-26", "2026-11-03"))
+    assert cortar(s, "2026-10-30", "x").index[-1] == pd.Timestamp("2026-10-30")
+    with pytest.raises(ValueError, match="acaban el 2026-11-03"):
+        cortar(s, "2026-12-09", "x")
