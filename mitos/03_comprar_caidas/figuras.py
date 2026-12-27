@@ -9,6 +9,7 @@ Uso (desde la raíz del repo): python mitos/03_comprar_caidas/figuras.py
 """
 
 import sys
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -50,8 +51,22 @@ def _fecha(s: str) -> str:
 
 
 def _guardar(fig, pie: str, path: Path) -> None:
+    """Guarda con el pie partido en líneas que no pasan del borde derecho de los ejes y sus títulos
+    (si el pie fuese más ancho, bbox_inches="tight" dejaría un hueco blanco a la derecha)."""
     fig.tight_layout()
-    fig.text(0.01, -0.01, pie, ha="left", va="top", fontsize=8, color=INK_2, linespacing=1.4)
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    derecha = max(a.get_tightbbox(r).x1 for a in fig.axes)
+    for t in fig.texts:  # suptitle
+        derecha = max(derecha, t.get_window_extent(r).x1)
+    izquierda = fig.transFigure.transform((0.01, 0))[0]
+    parrafos = pie.split("\n")
+    for ancho in range(200, 40, -2):
+        texto = fig.text(0.01, -0.01, "\n".join(textwrap.fill(x, ancho) for x in parrafos), ha="left",
+                         va="top", fontsize=8, color=INK_2, linespacing=1.4)
+        if texto.get_window_extent(r).x1 <= derecha:
+            break
+        texto.remove()
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
@@ -75,7 +90,7 @@ def fig_exceso_por_inicio(dfs: dict[str, pd.DataFrame], path: Path) -> None:
         ax.scatter(x[gana], y[gana], s=7, color=COLOR_B, lw=0, label=f"esperar gana ({gana.sum()})")
         if empate.any():
             ax.scatter(x[empate], y[empate], s=16, color=NEUTRAL, marker="x", lw=1,
-                       label=f"empate: nunca hubo señal ({empate.sum()})")
+                       label=f"empate: siempre en caída, invierte igual que DCA ({empate.sum()})")
         ax.yaxis.set_major_formatter(plt.FuncFormatter(_pct_eje))
         ax.set_ylabel("exceso frente a DCA", color=INK_2, fontsize=9)
         pg, med = resumenes[clave]
