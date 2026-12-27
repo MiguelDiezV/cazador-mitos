@@ -81,6 +81,8 @@ python mitos/04_media_200/figuras.py     # figuras/ (≈ 5 s)
 
 `analisis.py` se para con un error si el caso principal no coincide con el ya publicado en `resultados/`. Los datos se cortan en las mismas fechas que el Mito 03, y el placebo y el bootstrap usan una semilla fija.
 
+Comprobado el 27 dic 2026: con un clon limpio de las ramas `mito-04` y `mito-04-motor`, un venv nuevo y la caché de datos de inversion-lab, los tests pasan y los CSV y las figuras de los Mitos 03 y 04 salen idénticos byte a byte.
+
 ## Estructura
 
 ```
