@@ -39,7 +39,9 @@ python mitos/01_aportacion_unica/analisis.py
 Shiller (`ie_data.xls`) y EONIA/€STR (BCE) se descargan solos la primera vez y quedan en caché en `inversion-lab/data/raw/`.
 El script regenera `resultados/*.csv` y `figuras/*.png` del mito.
 
-Comprobado el 11 dic 2026: con un clon limpio de este repo, un venv nuevo y la caché de datos de inversion-lab (Yahoo descargado el 9 dic 2026), los tests pasan y `principal.csv`, `sensibilidad.csv` y las figuras salen idénticos byte a byte.
+Desde el 27 dic 2026, `fase1_datos.py` pasa los precios a euros con el EUR/USD de la Reserva Federal (FRED, `DEXUSEU`) y no con el de Yahoo, que desde agosto de 2010 llega con un día de retraso (detalle en `inversion-lab/data/README.md`). Necesita inversion-lab en la rama `divisa-fred` mientras no esté en `main`.
+
+Comprobado el 27 dic 2026: con un clon limpio de las ramas `revision-final` y `divisa-fred`, un venv nuevo y la caché de datos de inversion-lab (Yahoo descargado el 9 dic 2026), los tests pasan y los CSV y las figuras salen idénticos byte a byte (≈ 30 s).
 Con una descarga nueva de Yahoo las cifras pueden cambiar en decimales: Yahoo recalcula el cierre ajustado histórico al pagarse dividendos, y los datos llegan hasta la fecha de descarga.
 
 ### Mito 02
@@ -57,13 +59,13 @@ Comprobado el 27 dic 2026: con un clon limpio de este repo y la caché de datos 
 
 ### Mito 03
 
-Necesita inversion-lab con `load_french_daily(region=...)`: rama `french-internacional` mientras no esté en `main`.
+Necesita inversion-lab en la rama `divisa-fred` (French por región, utilidades comunes y EUR/USD de FRED) mientras no esté en `main`.
 El mismo paso manual que el Mito 01 para MSCI World (`python scripts/fase1_datos.py` en inversion-lab). Lo demás se descarga solo la primera vez y queda en `inversion-lab/data/raw/`: los ficheros de Kenneth French (EE. UU., Japón, Europa y Asia-Pacífico sin Japón, diario y mensual), EONIA/€STR del BCE y `^GSPC` de Yahoo (solo para el análisis G).
 
 ```bash
 python mitos/03_comprar_caidas/revisar_datos.py   # revisión de datos (segundos)
 python mitos/03_comprar_caidas/analisis.py        # caso principal, sensibilidad y diagnósticos (≈ 25 s)
-python mitos/03_comprar_caidas/robustez.py        # exploratorios A–I (≈ 50 s; --rapido para una prueba sin escribir)
+python mitos/03_comprar_caidas/robustez.py        # exploratorios A–I (≈ 40 s; --rapido para una prueba sin escribir)
 python mitos/03_comprar_caidas/figuras.py         # figuras/ (≈ 15 s)
 ```
 
@@ -71,17 +73,19 @@ python mitos/03_comprar_caidas/figuras.py         # figuras/ (≈ 15 s)
 
 ### Mito 04
 
-Necesita inversion-lab en la rama `mito-04-motor` (utilidades comunes de los mitos y bootstrap; sale de `french-internacional`) mientras no esté en `main`. En la rama `mito-04` el Mito 03 también importa esas utilidades del motor. El mismo paso manual que el Mito 01 para MSCI World. Lo demás está en la caché de `inversion-lab/data/raw/` o se descarga solo: French (EE. UU. y las tres regiones del análisis C), EONIA/€STR y `^GSPC` de Yahoo (solo para una variante de la sensibilidad).
+Necesita inversion-lab en la rama `divisa-fred` (utilidades comunes de los mitos, bootstrap y EUR/USD de FRED) mientras no esté en `main`. El mismo paso manual que el Mito 01 para MSCI World. Lo demás está en la caché de `inversion-lab/data/raw/` o se descarga solo: French (EE. UU. y las tres regiones del análisis C), EONIA/€STR y `^GSPC` de Yahoo (solo para una variante de la sensibilidad).
 
 ```bash
 python mitos/04_media_200/analisis.py    # caso principal, 28 variantes y lo que se informa (≈ 20 s)
 python mitos/04_media_200/robustez.py    # exploratorios A–H (≈ 20 min: 4.000 placebos y 4.000 historias de bootstrap)
 python mitos/04_media_200/figuras.py     # figuras/ (≈ 5 s)
+python mitos/04_media_200/contraste_divisa.py   # contraste de la corrección de la divisa (≈ 25 s)
+python mitos/04_media_200/posteriores.py        # cálculos posteriores: frente a la mezcla en dinero e impuestos (≈ 10 s)
 ```
 
 `analisis.py` se para con un error si el caso principal no coincide con el ya publicado en `resultados/`. Los datos se cortan en las mismas fechas que el Mito 03, y el placebo y el bootstrap usan una semilla fija.
 
-Comprobado el 27 dic 2026: con un clon limpio de las ramas `mito-04` y `mito-04-motor`, un venv nuevo y la caché de datos de inversion-lab, los tests pasan y los CSV y las figuras de los Mitos 03 y 04 salen idénticos byte a byte.
+Comprobado el 27 dic 2026: con un clon limpio de las ramas `revision-final` y `divisa-fred`, un venv nuevo y la caché de datos de inversion-lab, los tests pasan y los CSV y las figuras de los Mitos 01, 03 y 04 salen idénticos byte a byte.
 
 ## Estructura
 
