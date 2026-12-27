@@ -75,7 +75,7 @@ La ventaja de LS está en la frecuencia, no en el tamaño. En World, cuando gana
 
 El DCA gana con claridad cuando el año empieza justo antes de una caída fuerte: abril de 2002 y junio y septiembre de 2008 en World, y agosto de 1931, agosto de 1937 y mayo de 2008 en el S&P 500. Comprando poco a poco, el DCA compra barato durante la caída y, si el mercado rebota antes de que acabe el año, sale muy por delante. En junio de 2007 la ventaja del DCA es menor (−10,5 %) porque la caída de 2008 aún no había tocado fondo al acabar la ventana.
 
-Por qué gana LS casi siempre: en la mayoría de los periodos de 12 meses la bolsa sube. El DCA tiene, de media, casi la mitad del dinero (un 46 %) en efectivo durante ese año, así que se pierde parte de esa subida. Solo compensa cuando la caída llega justo al principio.
+Por qué suele ganar LS: en la mayoría de los periodos de 12 meses la bolsa sube. El DCA tiene, de media, casi la mitad del dinero (un 46 %) en efectivo durante ese año, así que se pierde parte de esa subida. Compensa sobre todo cuando la caída llega justo al principio (las peores ventanas de LS, en la sección 7).
 
 ## 6. Sensibilidad
 Se han probado las 15 variantes pre-registradas y ninguna más: World y EM × N ∈ {6, 12, 24} × efectivo {0 %, EONIA/€STR}, más Shiller × N ∈ {6, 12, 24} con efectivo al 0 % (el fichero no trae tipo a corto). Ventanas en `resultados/sensibilidad.csv`.
