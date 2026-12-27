@@ -310,3 +310,51 @@ def simular_impuestos(fechas: pd.DatetimeIndex, p: np.ndarray, g: np.ndarray, po
     else:
         tributar_intereses()
     return est["caja"]
+
+
+# --- Ejecución ---------------------------------------------------------------------------------------
+
+def _pct(x: float, d: int = 1, signo: bool = False) -> str:
+    return "—" if x is None or (isinstance(x, float) and np.isnan(x)) else (f"{x:+.{d}%}" if signo else f"{x:.{d}%}")
+
+
+def imprimir_resumen(nombre: str, res: dict) -> None:
+    print(f"## {nombre}")
+    print(f"Ventanas: {res['n_ventanas']}  Empates: {res['n_empates']}")
+    print(f"Dinero: Media200 gana en {_pct(res['pct_gana'])}  mediana del exceso {_pct(res['mediana'], 2, True)}  "
+          f"p5 {_pct(res['p5'], 2, True)}  p95 {_pct(res['p95'], 2, True)}")
+    print(f"   mejor {_pct(res['mejor'], 2, True)} (inicio {res['inicio_mejor']:%Y-%m})  "
+          f"peor {_pct(res['peor'], 2, True)} (inicio {res['inicio_peor']:%Y-%m})  -> {zona_dinero(res)}")
+    print(f"Protección: mejora > 0 en {_pct(res['pct_protege'])}  mediana {res['mediana_mejora'] * 100:+.2f} pp  "
+          f"p5 {res['p5_mejora'] * 100:+.2f} pp  p95 {res['p95_mejora'] * 100:+.2f} pp  -> "
+          f"{'protege' if protege(res) else 'no protege'}")
+    print(f"Caída máxima mediana: Media200 {_pct(res['mediana_dd_media'])}  mezcla {_pct(res['mediana_dd_mezcla'])}  "
+          f"Quedarse {_pct(res['mediana_dd_quedarse'])}")
+    print(f"Tiempo fuera (mediana) {_pct(res['mediana_fuera'])}  operaciones al año (mediana) "
+          f"{res['mediana_operaciones_ano']:.1f}\n")
+
+
+def caso_principal(series: dict) -> dict:
+    """Caso principal en las dos series: {clave: (df, resumen)}."""
+    out = {}
+    for clave, (p, g) in series.items():
+        df = analizar(p, g, posicion(p, MEDIA))
+        out[clave] = (df, resumen(df))
+    return out
+
+
+def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # en Windows, redirigido a un archivo, sería cp1252
+    RESULTADOS.mkdir(exist_ok=True)
+    series = {"eeuu": cargar_eeuu(), "world": cargar_world()}
+    principal = caso_principal(series)
+    print(f"# Caso principal: media de {MEDIA} sesiones, revisión diaria, coste {COSTE:.2%}, ventanas de {ANOS} años\n")
+    for clave, nombre in (("eeuu", "EE. UU."), ("world", "World")):
+        df, res = principal[clave]
+        df.to_csv(RESULTADOS / f"principal_{clave}.csv", index=False, float_format="%.6f")
+        imprimir_resumen(nombre, res)
+    print(f"Veredicto según la regla: {veredicto(principal['eeuu'][1], principal['world'][1])}\n")
+
+
+if __name__ == "__main__":
+    main()
