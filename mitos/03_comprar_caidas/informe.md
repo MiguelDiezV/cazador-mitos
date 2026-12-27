@@ -52,3 +52,5 @@ Casi nunca dice cuánto es "una caída" ni de dónde sale el dinero. Aquí hay q
 - La caída se mide con dividendos incluidos, así que es algo menor que la que dan los titulares.
 - World antes de 2017 es sintético (55 % SPY + 45 % EFA).
 - Sin costes ni impuestos. Ninguna de las dos estrategias vende.
+
+*Aclaración (27 dic 2026), antes de descargar o mirar ningún dato:* los empates tampoco entran en la mediana del exceso: el % de ventanas ganadas y la mediana se calculan sobre las mismas ventanas. Cada ventana va de la primera sesión de un mes a la primera del mismo mes 10 años después; ese último día se valora, pero no se aporta.
