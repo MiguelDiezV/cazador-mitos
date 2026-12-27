@@ -1,16 +1,30 @@
 # Mito 04: "Sal del mercado cuando pierda la media de 200 sesiones"
 
-**Veredicto:** Depende: protege, pero cuesta dinero. En ventanas de 10 años, salir bajo la media de 200 sesiones acaba con más dinero que quedarse en el 33,1 % de las de EE. UU. y el 38,8 % de las del MSCI World en euros (medianas de −11,4 % y −33,5 %), pero cae menos que una mezcla fija con la misma bolsa en el 78,5 % y el 64,1 % (+8,1 y +7,3 pp de caída máxima). La protección de World depende de 2008, y en Europa y Asia-Pacífico desde 1990 la regla ganó dinero (exploratorio).
+**Veredicto:** Depende: protege, pero cuesta dinero. En ventanas de 10 años, salir bajo la media de 200 sesiones acaba con más dinero que quedarse en el 33,1 % de las de EE. UU. y el 37,6 % de las del MSCI World en euros (medianas de −11,4 % y −36,4 %), pero cae menos que una mezcla fija con la misma bolsa en el 78,5 % y el 65,3 % (+8,1 y +4,3 pp de caída máxima). **La protección en World no es firme:** depende de 2008 y de cómo se pasen los precios a euros (en las ventanas desde 2011, protege en el 39 % con el tipo de cambio de FRED y en el 96–100 % con otras dos versiones de los datos). En Europa y Asia-Pacífico desde 1990 la regla ganó dinero (exploratorio).
 
 *Corrección de datos (27 dic 2026).* World se pasa de USD a euros con el EUR/USD de Yahoo (`EURUSD=X`). Comparado con el de la Reserva Federal (FRED `DEXUSEU`), desde agosto de 2010 el valor que Yahoo fecha en un día es, en la práctica, el del día anterior (de 2011 a 2026 se aleja de media 9–25 pb del FRED de la víspera y 22–54 pb del FRED del mismo día). El precio de cada sesión se dividía así por el cambio de la víspera, y la serie diaria en euros ganaba ruido. Se corrige en inversion-lab (rama `divisa-fred`): FRED pasa a ser la fuente en todo el periodo, con su último valor en sus festivos y, después de su último dato, Yahoo de la sesión siguiente. Se elige FRED porque su hora está documentada (mediodía de Nueva York del mismo día), no por el resultado. Esta corrección se decidió **después de ver los resultados publicados**. La regla, los umbrales del veredicto y las variantes no cambian, y se publican las cifras de antes y de después salga lo que salga.
 
+| World, caso principal | antes | después |
+|---|---|---|
+| Media200 gana dinero en | 38,8 % | 37,6 % |
+| mediana del exceso | −33,53 % | −36,44 % |
+| protege en | 64,1 % | 65,3 % |
+| mediana de la mejora | +7,30 pp | +4,31 pp |
+| caída máxima mediana: Media200 / mezcla / Quedarse | 20,8 / 28,1 / 33,3 % | 24,2 / 28,5 / 33,7 % |
+| operaciones al año (mediana) | 8,1 | 8,7 |
+| variantes que protegen, de 28 | 23 | 21 |
+
+El veredicto no cambia: EE. UU. no usa el cambio y sale idéntico, y World sigue en "pierde dinero" y "protege". Pero la mejora mediana de World baja de 7,3 a 4,3 pp, y el contraste de la sección 6 muestra que su protección depende de la versión de los datos.
+
 ## 1. La afirmación
-"Sal del mercado cuando el índice pierda la media de 200 sesiones y vuelve cuando la recupere: evitas los grandes desplomes." Es la regla de tendencia más citada del análisis técnico.
+"Sal del mercado cuando el índice pierda la media de 200 sesiones y vuelve cuando la recupere: evitas los grandes desplomes."
 
 - **En español:** [Estrategias de Inversión](https://www.estrategiasdeinversion.com/cursos/centro-del-conocimiento/analisis-tecnico/la-media-simple-de-200-es-imprescindible-en-un-n-464295) ("La media simple de 200 es imprescindible en un gráfico", Mónica Triana García, actualizado el 30 ago 2023). Cita un estudio del S&P 500 de 40 años que usaba la media "como guía para entrar o salir" y dice: "lo importante es que nos hubiéramos ahorrado el estar dentro en los momentos en que hay fuertes bajadas". Según ese estudio, la caída máxima fue del 46 % en la bolsa y del 14,85 % con la estrategia. No dice el periodo exacto ni si incluye costes.
 - **Versión académica:** Faber, ["A Quantitative Approach to Tactical Asset Allocation"](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=962461) (2006; leída la actualización de febrero de 2013). Compra cuando el precio de fin de mes supera la media de 10 meses y pasa a letras cuando queda por debajo. En el S&P 500 con dividendos de 1901 a 2012: 10,18 % anual compuesto frente al 9,32 % de comprar y mantener, la caída de 1929–32 baja del 83,66 % al 42,24 %, invertido un 70 % del tiempo y menos de una ida y vuelta al año. Sin impuestos, comisiones ni deslizamiento.
 
 La frase promete dos cosas distintas: ganar dinero y caer menos. Aquí se miden las dos por separado.
+
+*Retirado el 27 dic 2026: una frase sin fuente que decía que es la regla de tendencia más citada del análisis técnico.*
 
 ## 2. Hipótesis medible
 *Pre-registrado el 27 dic 2026, antes de calcular nada con este método. Los datos son los del Mito 03, ya descargados y validados; con ellos no se ha simulado ninguna estrategia de media móvil.*
@@ -99,7 +113,7 @@ Están en `robustez.py` y usan la misma simulación por ventana que el caso prin
 | serie | qué es | periodo | sesiones | ventanas de 10 años |
 |---|---|---|---|---|
 | EE. UU. (principal) | mercado de French con dividendos, USD (versión *202610 CRSP*) | 1 jul 1926 – 30 oct 2026 | 26.360 | 1.071 (inicios ago 1927 – oct 2016) |
-| World (robustez) | MSCI World con dividendos, EUR (55 % SPY + 45 % EFA hasta 2017, URTH después) | 28 ago 2001 – 9 dic 2026 | 6.597 | 170 (nov 2002 – dic 2016) |
+| World (robustez) | MSCI World con dividendos, EUR (55 % SPY + 45 % EFA hasta 2017, URTH después; EUR/USD de FRED) | 28 ago 2001 – 9 dic 2026 | 6.597 | 170 (nov 2002 – dic 2016) |
 | `^GSPC` (señal de una variante) | S&P 500 sin dividendos (Yahoo) | 30 dic 1927 – 30 oct 2026 | 24.826 | 1.051 |
 
 - **Efectivo:** letra a 1 mes de French y EONIA/€STR del BCE, como en el Mito 03. Rentabilidad anual: EE. UU., mercado 10,35 % y efectivo 3,29 %; World, 7,56 % y 1,31 %. Nominal. A 20 años, 951 ventanas.
@@ -115,14 +129,14 @@ Están en `robustez.py` y usan la misma simulación por ventana que el caso prin
 | 10 años, coste 0,10 %, efectivo remunerado | EE. UU. | World |
 |---|---|---|
 | ventanas (empates) | 1.071 (0) | 170 (0) |
-| **Media200 acaba con más dinero en** | **33,1 %** | **38,8 %** |
-| **mediana del exceso** | **−11,41 %** | **−33,53 %** |
-| p5 – p95 | −31,15 % – +65,32 % | −55,21 % – +38,11 % |
-| mejor / peor ventana (inicio) | +217,97 % (abr 1928) / −54,50 % (mar 2009) | +44,99 % (dic 2002) / −57,97 % (sep 2015) |
-| **protege (mejora > 0) en** | **78,5 %** | **64,1 %** |
-| **mediana de la mejora** | **+8,14 pp** | **+7,30 pp** |
-| caída máxima mediana: Media200 / mezcla / Quedarse | 19,7 / 27,5 / 34,3 % | 20,8 / 28,1 / 33,3 % |
-| tiempo fuera / operaciones al año (medianas) | 25,1 % / 5,6 | 22,1 % / 8,1 |
+| **Media200 acaba con más dinero en** | **33,1 %** | **37,6 %** |
+| **mediana del exceso** | **−11,41 %** | **−36,44 %** |
+| p5 – p95 | −31,15 % – +65,32 % | −54,58 % – +37,87 % |
+| mejor / peor ventana (inicio) | +217,97 % (abr 1928) / −54,50 % (mar 2009) | +41,03 % (sep 2005) / −58,63 % (sep 2015) |
+| **protege (mejora > 0) en** | **78,5 %** | **65,3 %** |
+| **mediana de la mejora** | **+8,14 pp** | **+4,31 pp** |
+| caída máxima mediana: Media200 / mezcla / Quedarse | 19,7 / 27,5 / 34,3 % | 24,2 / 28,5 / 33,7 % |
+| tiempo fuera / operaciones al año (medianas) | 25,1 % / 5,6 | 22,0 % / 8,7 |
 
 Las dos series pierden dinero (≤ 40 % y mediana < 0) y las dos protegen (≥ 60 % y mediana > 0): **el veredicto es Depende**.
 
@@ -130,48 +144,49 @@ Las dos series pierden dinero (≤ 40 % y mediana < 0) y las dos protegen (≥ 6
 
 ![Protección y dinero de cada ventana](figuras/dinero_y_proteccion.png)
 
-- **Gana si la ventana empieza poco antes de un desplome largo:** las 25 de EE. UU. que empiezan antes de septiembre de 1929 (+80 % a +218 %), casi todas las de 1960–69 y 1999–2001 y, en World, justo las 66 que empiezan hasta abril de 2008. No basta con contenerlo: las de EE. UU. que empiezan en 2003–2008 pierden todas. Casi todas las que ganan también protegen (354 de 355 y 66 de 66).
-- **Pierde por las salidas en falso:** de 277 salidas en EE. UU., solo en el 22,4 % vuelve a entrar más barato, con interés y costes (mediana −1,16 %); en World, el 30,2 % de 106.
-- **Crisis** (`resultados/crisis.csv`), Media200 frente a Quedarse: 1929–32, −18,1 % frente a −78,3 %; 1973–74, −1,6 % frente a −41,6 %; 2008, −13,4 % frente a −44,7 % (World: +4,5 % frente a −44,5 %). También perdió menos en 1937, 2000–02, 2020 y 2022. Peor en 1987 (−24,7 % frente a −21,8 %: vendió tras la caída del 19 de octubre y se perdió el rebote) y en World 2022 (−16,5 % frente a −8,9 %, 21 cambios de posición).
-- **Periodo completo** (`resultados/estadisticas.csv`; CAGR, volatilidad, Sharpe y caída máxima de Media200 / Quedarse / mezcla): EE. UU., 10,04 / 10,18 / 8,58 %; 11,6 / 17,5 / 12,7 %; 0,60 / 0,46 / 0,46; 41,1 / 83,9 / 72,0 %. World, 6,90 / 9,40 / 7,78 %; 13,1 / 20,0 / 15,2 %; 0,48 / 0,49 / 0,49; 30,0 / 53,3 / 41,9 %. En un camino de 99 años, lo ahorrado en 1929–32 dura hasta el final; por ventanas, solo lo aprovechan las que empiezan antes.
-- **Contraste con Faber** (EE. UU., 1927–2012, `resultados/contraste_literatura.csv`): con revisión mensual y sin costes, como él, CAGR del 9,24 % frente al 9,47 % y caída máxima del 55,8 % frente al 83,9 %; Faber (1901–2012) da 10,18 % frente a 9,32 % y 1929–32 del 83,66 % al 42,24 %. Coincide la caída mucho menor; su ventaja en rentabilidad no aparece aquí.
+- **Gana si la ventana empieza poco antes de un desplome largo:** las 25 de EE. UU. que empiezan antes de septiembre de 1929 (+80 % a +218 %), casi todas las de 1960–69 y 1999–2001 y, en World, justo las 64 que empiezan hasta febrero de 2008. No basta con contenerlo: las de EE. UU. que empiezan en 2003–2008 pierden todas. Casi todas las que ganan también protegen (354 de 355 y 64 de 64).
+- **Pierde por las salidas en falso:** de 277 salidas en EE. UU., solo en el 22,4 % vuelve a entrar más barato, con interés y costes (mediana −1,16 %); en World, el 25,7 % de 109.
+- **Crisis** (`resultados/crisis.csv`), Media200 frente a Quedarse: 1929–32, −18,1 % frente a −78,3 %; 1973–74, −1,6 % frente a −41,6 %; 2008, −13,4 % frente a −44,7 % (World: +4,6 % frente a −44,8 %). También perdió menos en 1937, 2000–02, 2020 y 2022. Peor en 1987 (−24,7 % frente a −21,8 %: vendió tras la caída del 19 de octubre y se perdió el rebote) y en World 2022 (−14,2 % frente a −8,3 %, 13 cambios de posición; 21 antes de corregir la divisa).
+- **Periodo completo** (`resultados/estadisticas.csv`; CAGR, volatilidad, Sharpe y caída máxima de Media200 / Quedarse / mezcla): EE. UU., 10,04 / 10,18 / 8,58 %; 11,6 / 17,5 / 12,7 %; 0,60 / 0,46 / 0,46; 41,1 / 83,9 / 72,0 %. World, 6,75 / 9,40 / 7,75 %; 12,0 / 19,1 / 14,6 %; 0,50 / 0,50 / 0,50; 28,6 / 53,3 / 41,9 %. En un camino de 99 años, lo ahorrado en 1929–32 dura hasta el final; por ventanas, solo lo aprovechan las que empiezan antes.
+- **Frente a la mezcla fija, en dinero** (cálculo posterior a ver los resultados, `posteriores.py`, `resultados/posterior_mezcla.csv`): Media200 acaba con más dinero que la mezcla con su misma bolsa media en el 56,5 % de las ventanas de EE. UU. (mediana +4,29 %) y en el 40,6 % de las de World (mediana −23,67 %). En EE. UU. la señal aporta algo frente a tener menos bolsa; en World, no.
+- **Contraste con Faber** (EE. UU., 1927–2012, `resultados/contraste_literatura.csv`; Quedarse, CAGR del 9,47 % y caída máxima del 83,9 %). Con revisión mensual y sin costes, como él, Media200 da un 9,24 % y una caída del 55,8 %. Con revisión diaria, un 10,49 % y un 39,4 % sin costes, y un 9,86 % y un 41,1 % con el 0,10 %. Faber (1901–2012) da 10,18 % frente a 9,32 %, y en 1929–32 una caída del 42,24 % frente al 83,66 % (cifras comprobadas en su PDF de febrero de 2013, pp. 22–23). Coincide la caída mucho menor. Su ventaja en rentabilidad aparece aquí con revisión diaria, también con costes, pero no con la mensual. Es un único camino que empieza antes de 1929; por ventanas de 10 años, la regla pierde dinero.
 
 ## 6. Sensibilidad
-**Pre-registrada (28 variantes, `resultados/sensibilidad.csv`): ninguna gana dinero; 24 pierden y 4 quedan en zona intermedia; 23 protegen.** Celdas: gana dinero en / mediana del exceso / protege en.
+**Pre-registrada (28 variantes, `resultados/sensibilidad.csv`): ninguna gana dinero; 24 pierden y 4 quedan en zona intermedia; 21 protegen** (23 antes de corregir la divisa). Celdas: gana dinero en / mediana del exceso / protege en.
 
 | media | revisión | EE. UU. 10 años | EE. UU. 20 años | World 10 años |
 |---|---|---|---|---|
-| 100 | diaria | 32,3 % / −20,93 % / 81,8 % | 29,4 % / −28,27 % / 96,0 % | 4,1 % / −45,46 % / 71,2 % |
-| 100 | mensual | 34,2 % / −16,14 % / 65,8 % | 32,2 % / −35,52 % / 69,8 % | 37,6 % / −32,10 % / 51,8 % |
-| **200** | **diaria** | **33,1 % / −11,41 % / 78,5 %** | 30,0 % / −17,83 % / 86,3 % | **38,8 % / −33,53 % / 64,1 %** |
-| 200 | mensual | 34,6 % / −14,21 % / 64,1 % | 38,2 % / −16,19 % / 76,3 % | 42,4 % / −22,39 % / 90,6 % |
-| 300 | diaria | 31,6 % / −12,34 % / 61,8 % | 41,4 % / −10,57 % / 71,0 % | 37,6 % / −38,72 % / 60,6 % |
-| 300 | mensual | 35,1 % / −12,19 % / 56,2 % | 45,4 % / −5,30 % / 70,1 % | 39,4 % / −33,40 % / 42,9 % |
+| 100 | diaria | 32,3 % / −20,93 % / 81,8 % | 29,4 % / −28,27 % / 96,0 % | 10,0 % / −45,68 % / 41,8 % |
+| 100 | mensual | 34,2 % / −16,14 % / 65,8 % | 32,2 % / −35,52 % / 69,8 % | 39,4 % / −29,01 % / 58,8 % |
+| **200** | **diaria** | **33,1 % / −11,41 % / 78,5 %** | 30,0 % / −17,83 % / 86,3 % | **37,6 % / −36,44 % / 65,3 %** |
+| 200 | mensual | 34,6 % / −14,21 % / 64,1 % | 38,2 % / −16,19 % / 76,3 % | 42,4 % / −22,25 % / 90,6 % |
+| 300 | diaria | 31,6 % / −12,34 % / 61,8 % | 41,4 % / −10,57 % / 71,0 % | 37,1 % / −42,76 % / 54,1 % |
+| 300 | mensual | 35,1 % / −12,19 % / 56,2 % | 45,4 % / −5,30 % / 70,1 % | 37,6 % / −35,20 % / 42,9 % |
 
 | cambio (media de 200, diaria, 10 años) | EE. UU. | World |
 |---|---|---|
-| coste 0 % | 43,1 % / −6,09 % / 78,9 % | 40,0 % / −28,32 % / 71,2 % |
-| coste 0,50 % | 14,9 % / −28,79 % / 53,1 % | 8,8 % / −50,53 % / 42,4 % |
-| ejecución 5 sesiones más tarde | 26,8 % / −10,20 % / 74,2 % | 39,4 % / −23,83 % / 90,6 % |
-| efectivo al 0 % | 19,8 % / −16,65 % / 78,5 % | 37,6 % / −33,53 % / 64,1 % |
+| coste 0 % | 43,1 % / −6,09 % / 78,9 % | 40,0 % / −31,04 % / 90,0 % |
+| coste 0,50 % | 14,9 % / −28,79 % / 53,1 % | 6,5 % / −53,65 % / 41,8 % |
+| ejecución 5 sesiones más tarde | 26,8 % / −10,20 % / 74,2 % | 40,0 % / −17,50 % / 90,6 % |
+| efectivo al 0 % | 19,8 % / −16,65 % / 78,5 % | 37,1 % / −36,28 % / 64,7 % |
 | señal con `^GSPC` sin dividendos | 39,2 % / −6,84 % / 89,0 % | — |
-| impuestos de un ETF (10.000 €) | — | 37,6 % / −32,49 % / 64,1 % |
+| impuestos de un ETF (10.000 €) | — | 37,1 % / −34,61 % / 65,3 % |
 
-- **`^GSPC`:** con la señal de French en esas 1.051 ventanas, 31,9 % y −12,38 %; sin dividendos sale más (29,8 % del tiempo frente a 25,1 %) y pierde menos. **ETF:** dinero neto de impuestos; protección antes de impuestos.
+- **`^GSPC`:** con la señal de French en esas 1.051 ventanas, 31,9 % y −12,38 %; sin dividendos sale más (29,8 % del tiempo frente a 25,1 %) y pierde menos. **ETF:** dinero neto de impuestos; protección antes de impuestos. Los impuestos casi no cambian el exceso (mediana −36,44 % antes y −34,61 % después) porque las dos estrategias pierden en impuestos una parte parecida de su dinero final: mediana del 12,9 % Media200 y del 13,3 % Quedarse (cálculo posterior a ver los resultados, `resultados/posterior_impuestos.csv`; incluye lo que deja de rendir el impuesto pagado durante la ventana). Media200 paga una parte mayor que Quedarse en el 42,4 % de las ventanas.
 
 ### Análisis exploratorios (definidos después de ver el resultado; no deciden el veredicto)
 Definidos en la sección 2 antes de calcularlos (commit `4ebeefb`); resultados en `resultados/robustez_*.csv`. Percentiles y rangos describen; no son p-valores.
 
 | | qué se hizo | cifra clave | qué significa |
 |---|---|---|---|
-| A | Placebo: señal desplazada en círculo, 2.000 veces por serie | EE. UU.: protege en el 78,5 % y ningún placebo llega (p95 39,9 %); mediana del dinero −11,41 % frente a p50 −22,88 % (percentil 93,65). World: percentil 93,45 en protección y 33,80 en dinero | Proteger no es solo estar fuera el mismo tiempo. En World, en dinero, no se distingue del azar. |
-| B | Bootstrap estacionario, 1.000 historias por serie y bloque (1 y 5 años) | % de historias que pierden / ganan / protegen: EE. UU. 56–61 / 5–6 / 75–92; World 58–67 / 20–26 / 53–70 | En EE. UU. el resultado es típico; World es corta y su rango, ancho. |
+| A | Placebo: señal desplazada en círculo, 2.000 veces por serie | EE. UU.: protege en el 78,5 % y ningún placebo llega (p95 39,9 %); mediana del dinero −11,41 % frente a p50 −22,88 % (percentil 93,65). World: percentil 93,80 en protección y 22,15 en dinero | Proteger no es solo estar fuera el mismo tiempo. En World, en dinero, no se distingue del azar. |
+| B | Bootstrap estacionario, 1.000 historias por serie y bloque (1 y 5 años) | % de historias que pierden / ganan / protegen: EE. UU. 56–61 / 5–6 / 75–92; World 59–69 / 18–25 / 50–70 | En EE. UU. el resultado es típico; World es corta y su rango, ancho. |
 | C | French: Japón, Europa y Asia-Pacífico sin Japón, USD, desde 1990 (302 ventanas cada uno) | Japón: 35,4 %, −28,27 %, protege 31,5 % (**Mito**). Europa: 65,9 %, +6,33 %, 72,8 % (**Cierto**). Asia-Pacífico: 64,6 %, +11,27 %, 90,7 % (**Cierto**). EE. UU. con los mismos inicios: 27,2 %, −17,23 %, 95,4 % | **No se repite fuera de EE. UU.** |
-| D | Media de 20 a 400 × {5, 10, 20} años en EE. UU. y {5, 10} en World (195) | Ninguna gana dinero (182 pierden, 13 intermedias). Por mediana, la de 200 es la 11.ª de 39 en EE. UU. a 5 y 10 años, la 20.ª a 20, y la 1.ª y la 4.ª en World | El 200 no es un punto raro. |
+| D | Media de 20 a 400 × {5, 10, 20} años en EE. UU. y {5, 10} en World (195) | Ninguna gana dinero (182 pierden, 13 intermedias). Por mediana, la de 200 es la 11.ª de 39 en EE. UU. a 5 y 10 años, la 20.ª a 20, y la 8.ª y la 5.ª en World | El 200 no es un punto raro. |
 | E | Media elegida con ventanas de EE. UU. que acaban antes de 1976 | Elige 160 (+3,46 %). Desde 1976: 9,0 %, −19,69 %; la de 200, 16,7 %, −19,94 % | Elegir con el pasado no ayudó. |
-| F | Banda del 1, 2 y 3 % | EE. UU. con el 1 %: 36,6 %, −6,60 %, 2,7 operaciones al año; las tres pierden y protegen. World: −36,73 % a −40,93 %; con el 1 y el 3 % no protege | Menos operaciones, sin ganancia. |
-| G | Sin las ventanas que tocan 1929–32 o 2008; por década | EE. UU. sin 1929–32: 30,2 %, −13,27 %, 78,2 %; sin 2008: 34,1 %, −9,92 %, 75,6 %. World sin 2008 (93): 0,0 %, −46,17 %, 38,7 %. Las décadas de inicio de 1970 y 1980 no protegen | En EE. UU. no depende de una crisis. **En World, sin 2008 ni gana ni protege.** |
-| H | Antes y después de Faber (2007) | EE. UU.: acaban antes, 38,2 %, −6,82 %, 74,1 %; empiezan desde 2007, 0,0 %, −25,76 %, 88,1 %. World desde 2007: 13,3 %, −38,19 %, 49,2 % | Desde 2007 pierde en todas las ventanas de EE. UU., también con 2008 dentro. |
+| F | Banda del 1, 2 y 3 % | EE. UU. con el 1 %: 36,6 %, −6,60 %, 2,7 operaciones al año; las tres pierden y protegen. World: −33,85 % a −37,24 %; las tres protegen (antes de corregir la divisa, con el 1 y el 3 % no protegía) | Menos operaciones, sin ganancia. |
+| G | Sin las ventanas que tocan 1929–32 o 2008; por década | EE. UU. sin 1929–32: 30,2 %, −13,27 %, 78,2 %; sin 2008: 34,1 %, −9,92 %, 75,6 %. World sin 2008 (93): 0,0 %, −46,13 %, 40,9 %. Las décadas de inicio de 1970 y 1980 no protegen | En EE. UU. no depende de una crisis. **En World, sin 2008 ni gana ni protege.** |
+| H | Antes y después de Faber (2007) | EE. UU.: acaban antes, 38,2 %, −6,82 %, 74,1 %; empiezan desde 2007, 0,0 %, −25,76 %, 88,1 %. World desde 2007: 11,7 %, −40,48 %, 50,8 % | Desde 2007 pierde en todas las ventanas de EE. UU., también con 2008 dentro. |
 
 **Variantes probadas.** Pre-registradas: 28, con el caso principal. Exploratorias: 204 resultados de la regla (195 de D, 3 de C y 6 de F), una selección entre 39 medias (E), 4.000 placebos, 4.000 historias de bootstrap y 18 subconjuntos de ventanas (G, H). Con tantas, alguna sale en otra zona por azar.
 
@@ -187,15 +202,29 @@ Caso principal de World (media de 200, revisión diaria, coste del 0,10 %, EONIA
 - **Qué se da:** % en que gana, mediana del exceso, % en que protege y mediana de la mejora.
 - **Regla, fijada antes de calcular:** la protección en World **no es firme** si, en las mismas ventanas, el % en que protege varía más de 10 puntos entre las versiones, o si alguna versión queda en otra zona de protección (≥ 60 % y mediana > 0). En ese caso se dirá en el veredicto y aquí abajo.
 
+**Resultado** (`resultados/contraste_divisa.csv`). Celdas: gana dinero en / mediana del exceso / protege en / mediana de la mejora.
+
+| versión | 71 ventanas, feb 2011 – dic 2016 | 170 ventanas, nov 2002 – dic 2016 |
+|---|---|---|
+| antes | 0,0 % / −51,90 % / 36,6 % / −2,49 pp | 38,8 % / −33,53 % / 64,1 % / +7,30 pp |
+| FRED (informe) | 0,0 % / −51,56 % / 39,4 % / −0,70 pp | 37,6 % / −36,44 % / 65,3 % / +4,31 pp |
+| Yahoo desplazado | 0,0 % / −48,47 % / 95,8 % / +1,46 pp | 37,6 % / −36,18 % / 88,8 % / +5,23 pp |
+| EUNL.DE | 0,0 % / −51,87 % / 100,0 % / +1,81 pp | — |
+
+- **Dinero:** no depende de la versión. Ninguna gana en las 71 ventanas desde 2011, y en las 170 la mediana va de −33,5 % a −36,4 %.
+- **Protección: no es firme.** En las mismas 71 ventanas, el % en que protege va del 36,6 % al 100 % (63 puntos) y dos versiones quedan en otra zona. Las medianas de la mejora están todas entre −2,5 y +1,8 pp: con diferencias de caída máxima tan pequeñas, el ruido diario del tipo de cambio decide el signo. Con Yahoo desplazado, World protegería también en el conjunto (88,8 % de las 170).
+- **Diagnóstico posterior (exploratorio, no cambia la elección de FRED):** frente a EUNL.DE desde feb 2011, las rentabilidades semanales de World con FRED y con Yahoo desplazado se parecen casi igual (correlación 0,932 y 0,933) y más que las de antes (0,897). Los datos no dan motivo para preferir una de las dos; las dos corrigen el desfase.
+
 ### Lo que va en contra del veredicto
 - **Otros mercados (C):** Europa y Asia-Pacífico desde 1990 caerían en "Cierto" y Japón en "Mito". El "pierde dinero" se apoya en EE. UU. y en un World con mucho EE. UU.
-- **La protección de World depende de 2008 (G, H):** sin las 77 ventanas que lo tocan, protege en el 38,7 %.
+- **La protección de World depende de 2008 (G, H):** sin las 77 ventanas que lo tocan, protege en el 40,9 %.
+- **La protección de World depende de la versión de los datos (contraste de la divisa):** en las 71 ventanas desde feb 2011 protege en el 39,4 % con FRED y en el 95,8 % y el 100 % con Yahoo desplazado y con EUNL.DE. Según la regla fijada antes de calcularlo, no es firme.
 - **En un solo camino largo casi empata:** EE. UU. desde 1927, CAGR del 10,04 % frente al 10,18 %, con la mitad de caída. Medida así, como Faber, parece casi gratis.
 - **Sin costes** (43,1 %, −6,09 %), **con `^GSPC`** (39,2 %, −6,84 %) o **con una banda del 1 %** (36,6 %, −6,60 %), EE. UU. pierde bastante menos.
 
 ## 7. Límites
 - **Pocos periodos independientes:** unos 10 de 10 años en EE. UU. y 2,5 en World, y pocos desplomes largos.
-- **En USD (EE. UU. y C) o en EUR con divisa (World)**, no en la moneda de cada inversor. World antes de 2017 es sintético.
+- **En USD (EE. UU. y C) o en EUR con divisa (World)**, no en la moneda de cada inversor. World antes de 2017 es sintético. Además, World se pasa a euros con el cambio de mediodía de Nueva York y los ETF cierran a las 16:00: ese desfase de horas mete ruido diario, y la protección de World es sensible a él (contraste de la divisa).
 - **Ejecución al cierre con coste fijo**, sin deslizamiento; un traspaso real tarda días (variante de 5 sesiones).
 - **Impuestos solo en la variante ETF de World**, simplificados en contra de Media200. **El 200 se eligió a toro pasado**, aunque no es un punto raro (D).
 - **Exploratorios definidos después de ver el resultado:** describen la robustez; no son una segunda prueba del veredicto.

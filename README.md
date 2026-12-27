@@ -8,10 +8,10 @@ Reutiliza el motor de [inversion-lab](https://github.com/MiguelDiezV/inversion-l
 
 | # | Mito | Veredicto | Cifra clave |
 |---|---|---|---|
-| 01 | ["Mejor meter todo de golpe que aportar cada mes"](mitos/01_aportacion_unica/informe.md) | **Cierto** | LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %) |
+| 01 | ["Mejor meter todo de golpe que aportar cada mes"](mitos/01_aportacion_unica/informe.md) | **Cierto** | LS gana en el 73 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,1 % y +4,6 %) |
 | 02 | ["Si te pierdes los 10 mejores días, pierdes la mitad de la rentabilidad"](mitos/02_mejores_dias/informe.md) | **Depende** | Sin los 10 mejores días, la rentabilidad anual del S&P 500 a 20 años cae un 43,8 % (mediana; "Cierto" pedía un 45 %). Sin los 10 mejores ni los 10 peores, apenas cambia |
-| 03 | ["Compra en las caídas"](mitos/03_comprar_caidas/informe.md) | **Mito** | Esperar a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. y en el 15,2 % en MSCI World (mediana −1,7 % y −2,9 % de dinero final). En Japón desde 1990, en cambio, gana (exploratorio) |
-| 04 | ["Sal del mercado bajo la media de 200 sesiones"](mitos/04_media_200/informe.md) | **Depende** | Protege, pero cuesta dinero. En ventanas de 10 años, la caída máxima típica baja del 34 % al 20 % en EE. UU., pero Media200 acaba con más dinero que quedarse solo en el 33 % de ellas (World: 39 %), con una mediana de −11 % (World: −34 %) |
+| 03 | ["Compra en las caídas"](mitos/03_comprar_caidas/informe.md) | **Mito** | Esperar a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. y en el 16,3 % en MSCI World (mediana −1,7 % y −2,5 % de dinero final). En Japón desde 1990, en cambio, gana (exploratorio) |
+| 04 | ["Sal del mercado bajo la media de 200 sesiones"](mitos/04_media_200/informe.md) | **Depende** | Protege, pero cuesta dinero. En ventanas de 10 años, la caída máxima típica baja del 34 % al 20 % en EE. UU., pero Media200 acaba con más dinero que quedarse solo en el 33 % de ellas (World: 38 %), con una mediana de −11 % (World: −36 %). En World la protección no es firme |
 
 ## Instalación
 

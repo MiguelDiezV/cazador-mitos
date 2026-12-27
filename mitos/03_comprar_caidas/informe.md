@@ -1,8 +1,18 @@
 # Mito 03: "Compra en las caídas"
 
-**Veredicto:** Mito. Esperar en efectivo a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. (1926–2026) y en el 15,2 % en MSCI World en euros (2001–2026), con una pérdida típica del 1,7 % y el 2,9 % del dinero final (−0,33 y −0,56 pp de XIRR al año). Las compras en caídas suelen ser buenas, pero la espera cuesta más; en Japón desde 1990, en cambio, esperar ganó (análisis exploratorio).
+**Veredicto:** Mito. Esperar en efectivo a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. (1926–2026) y en el 16,3 % en MSCI World en euros (2001–2026), con una pérdida típica del 1,7 % y el 2,5 % del dinero final (−0,33 y −0,48 pp de XIRR al año). Las compras en caídas suelen ser buenas, pero la espera cuesta más; en Japón desde 1990, en cambio, esperar ganó (análisis exploratorio).
 
 *Corrección de datos (27 dic 2026).* World se pasa de USD a euros con el EUR/USD de Yahoo (`EURUSD=X`). Comparado con el de la Reserva Federal (FRED `DEXUSEU`), desde agosto de 2010 el valor que Yahoo fecha en un día es, en la práctica, el del día anterior (de 2011 a 2026 se aleja de media 9–25 pb del FRED de la víspera y 22–54 pb del FRED del mismo día). El precio de cada sesión se dividía así por el cambio de la víspera, y la serie diaria en euros ganaba ruido. Se corrige en inversion-lab (rama `divisa-fred`): FRED pasa a ser la fuente en todo el periodo, con su último valor en sus festivos y, después de su último dato, Yahoo de la sesión siguiente. Se elige FRED porque su hora está documentada (mediodía de Nueva York del mismo día), no por el resultado. Esta corrección se decidió **después de ver los resultados publicados**. La regla, los umbrales del veredicto y las variantes no cambian, y se publican las cifras de antes y de después salga lo que salga.
+
+| World, caída del 10 %, 10 años, efectivo remunerado | antes | después |
+|---|---|---|
+| Caídas gana en | 15,2 % | 16,3 % |
+| mediana del exceso | −2,92 % | −2,52 % |
+| p5 – p95 | −7,37 % – +1,21 % | −6,88 % – +1,35 % |
+| diferencia de XIRR, mediana | −0,56 pp | −0,48 pp |
+| variantes de World en zona de mito | 6 de 6 | 6 de 6 |
+
+El veredicto no cambia. Lo que más se mueve es World con una caída del 5 %: gana en el 39,7 % (antes 28,8 %), a 0,3 puntos del corte de 40 %, y en la superficie de World (exploratoria) las combinaciones en zona de cierto pasan de 6 a 1. EE. UU. y las regiones de French no usan el cambio y salen idénticos.
 
 ## 1. La afirmación
 "Compra en las caídas" (*buy the dip*): no compres en máximos, guarda liquidez y entra cuando la bolsa baje. Aparece en prensa en cada corrección ([Bolsamanía](https://www.bolsamania.com/noticias_print/mercados/aproveche-caidas-comprar-habra-repunte-bolsa-finales-ano--14808722.html), [Valencia Plaza](https://valenciaplaza.com/valenciaplaza/hay-que-aprovechar-las-caidas-en-bolsa-para-comprar)).
@@ -77,7 +87,7 @@ Están en `robustez.py`. Salvo que se diga otra cosa: caída del 10 %, ventanas 
 | serie | qué es | divisa | dividendos | periodo | sesiones | ventanas de 10 años |
 |---|---|---|---|---|---|---|
 | EE. UU. (principal) | mercado de French, (Mkt−RF) + RF, versión *202610 CRSP* | USD | Sí | 1 jul 1926 – 30 oct 2026 | 26.360 | 1.084 (inicios jul 1926 – oct 2016) |
-| World (robustez) | MSCI World, `load_prices()["world"]` de inversion-lab: 55 % SPY + 45 % EFA hasta 2017, URTH después | EUR | Sí | 28 ago 2001 – 9 dic 2026 | 6.597 | 184 (inicios sep 2001 – dic 2016) |
+| World (robustez) | MSCI World, `load_prices()["world"]` de inversion-lab: 55 % SPY + 45 % EFA hasta 2017, URTH después; pasado a euros con el EUR/USD de FRED (corrección de arriba) | EUR | Sí | 28 ago 2001 – 9 dic 2026 | 6.597 | 184 (inicios sep 2001 – dic 2016) |
 
 - **Efectivo:** EE. UU., letra a 1 mes de French, con el tipo diario reconstruido desde el fichero mensual (aclaración de la sección 2). World, EONIA hasta 2019 y €STR después (BCE), ACT/360, compuesto día a día y sin suelo: con tipos negativos (mínimo −0,59 % en 2022) el efectivo pierde.
 - **Rentabilidad anualizada:** EE. UU., mercado 10,35 % y efectivo 3,29 %. World, 7,56 % y 1,31 %.
@@ -102,14 +112,14 @@ Para cada ventana, de la primera sesión de un mes a la primera del mismo mes 10
 | 10 años, efectivo remunerado | EE. UU. | World |
 |---|---|---|
 | ventanas (empates) | 1.084 (57) | 184 (0) |
-| **Caídas gana en** | **26,7 %** | **15,2 %** |
-| **mediana del exceso** | **−1,73 %** | **−2,92 %** |
-| p5 – p95 | −27,01 % – +1,81 % | −7,37 % – +1,21 % |
-| mejor ventana | +3,44 % (inicio mar 1968) | +1,41 % (sep 2001) |
-| peor ventana | −39,33 % (feb 1991) | −7,96 % (ene 2012) |
-| diferencia de XIRR, mediana (p5 – p95) | −0,33 pp (−5,94 – +0,34) | −0,56 pp (−1,44 – +0,23) |
+| **Caídas gana en** | **26,7 %** | **16,3 %** |
+| **mediana del exceso** | **−1,73 %** | **−2,52 %** |
+| p5 – p95 | −27,01 % – +1,81 % | −6,88 % – +1,35 % |
+| mejor ventana | +3,44 % (inicio mar 1968) | +1,55 % (sep 2001) |
+| peor ventana | −39,33 % (feb 1991) | −7,43 % (ene 2012) |
+| diferencia de XIRR, mediana (p5 – p95) | −0,33 pp (−5,94 – +0,34) | −0,48 pp (−1,34 – +0,26) |
 | espera media por ventana, mediana | 8,2 meses | 7,6 meses |
-| sesiones con señal | 38,2 % | 37,0 % |
+| sesiones con señal | 38,2 % | 37,3 % |
 
 Las dos series cumplen los dos cortes de "Mito" (≤ 40 % y mediana < 0): **el veredicto es Mito**.
 
@@ -124,9 +134,9 @@ Las dos series cumplen los dos cortes de "Mito" (≤ 40 % y mediana < 0): **el v
 
 ![Cuánto más barato compró cada aportación que esperó, según los meses de espera](figuras/ventaja_por_espera.png)
 
-Con toda la serie (una aportación por mes, sin ventanas), las que esperan hasta 3 meses compran más barato que el día de la aportación, contando el interés, en el 94,7 % de los casos en EE. UU. y en el 93,6 % en World. Las que esperan más de 24 meses, en el 2,5 % y el 0 %. La mitad de las aportaciones que esperan lo hacen más de 10,6 meses en EE. UU. y 8,3 en World. El problema no es la compra: es el tiempo fuera.
+Con toda la serie (una aportación por mes, sin ventanas), las que esperan hasta 3 meses compran más barato que el día de la aportación, contando el interés, en el 94,7 % de los casos en EE. UU. y en el 93,8 % en World. Las que esperan más de 24 meses, en el 2,5 % y el 0 %. La mitad de las aportaciones que esperan lo hacen más de 10,6 meses en EE. UU. y 8,1 en World. El problema no es la compra: es el tiempo fuera.
 
-La rentabilidad a 12 meses tras una sesión con señal es casi la misma que tras una sin señal (mediana +13,84 % frente a +13,96 % en EE. UU.; +13,14 % frente a +9,35 % en World). Pero en EE. UU. gana en 8 de las 10 décadas en que se pueden comparar (fallan los años 20 y 40); el empate del total viene de los años 30 (apartado I).
+La rentabilidad a 12 meses tras una sesión con señal es casi la misma que tras una sin señal (mediana +13,84 % frente a +13,96 % en EE. UU.; +13,19 % frente a +9,27 % en World). Pero en EE. UU. gana en 8 de las 10 décadas en que se pueden comparar (fallan los años 20 y 40); el empate del total viene de los años 30 (apartado I).
 
 ## 6. Sensibilidad
 **Pre-registrada (18 variantes, `resultados/sensibilidad.csv`): las 18 en zona de mito.**
@@ -139,9 +149,9 @@ La rentabilidad a 12 meses tras una sesión con señal es casi la misma que tras
 | EE. UU. | 5 % | 20 | 23,7 % / −0,35 % | 9,4 % / −0,82 % |
 | EE. UU. | 10 % | 20 | 18,6 % / −1,92 % | 0,0 % / −3,34 % |
 | EE. UU. | 20 % | 20 | 17,5 % / −8,02 % | 2,8 % / −12,89 % |
-| World | 5 % | 10 | 28,8 % / −0,27 % | 27,7 % / −0,26 % |
-| World | **10 %** | **10** | **15,2 % / −2,92 %** | 13,6 % / −3,22 % |
-| World | 20 % | 10 | 19,6 % / −6,87 % | 15,2 % / −6,79 % |
+| World | 5 % | 10 | 39,7 % / −0,04 % | 36,4 % / −0,04 % |
+| World | **10 %** | **10** | **16,3 % / −2,52 %** | 14,7 % / −2,84 % |
+| World | 20 % | 10 | 19,6 % / −7,18 % | 16,8 % / −7,07 % |
 
 Cuanto mayor es la caída exigida, más se espera (mediana de 1,8 meses con el 5 % y 18,6 con el 20 %, EE. UU. a 10 años) y más se pierde en mediana.
 
@@ -150,25 +160,25 @@ Definidos al final de la sección 2 antes de calcularlos (commit `f895014`); có
 
 | | qué se hizo | cifra clave | qué significa |
 |---|---|---|---|
-| A | Placebo: la señal real desplazada en círculo, 2.000 veces por serie | EE. UU.: mediana real −1,73 %; placebo p50 −4,32 % (p5 −6,83 %, p95 −1,69 %); 1.893 de los 2.000 placebos (94,65 %) quedan igual o por debajo. World: 1.281 (64,05 %) | En EE. UU., en mediana, esperar a una caída de verdad cuesta menos que esperar lo mismo en días al azar: la señal tiene algo de información. Con la media no se distingue (60,75 %), y no basta para ganar a DCA. En World no se distingue del azar. |
-| B | Bootstrap estacionario de (mercado, efectivo), 1.000 historias por serie y bloque | Historias en zona de mito: EE. UU. 77,7 % (bloques de 1 año) y 87,4 % (5 años); en zona de cierto, 2,2 % y 0,9 %. World: 63,3–64,6 % mito y 17,3–19,4 % cierto | En la mayoría de las historias remuestreadas de EE. UU. el resultado también cae en zona de mito. World es corta (184 ventanas, unos 25 años) y su rango es ancho. Los bloques rompen las dependencias de más de 1 o 5 años (tendencias largas, regímenes de tipos). |
+| A | Placebo: la señal real desplazada en círculo, 2.000 veces por serie | EE. UU.: mediana real −1,73 %; placebo p50 −4,32 % (p5 −6,83 %, p95 −1,69 %); 1.893 de los 2.000 placebos (94,65 %) quedan igual o por debajo. World: 1.410 (70,50 %) | En EE. UU., en mediana, esperar a una caída de verdad cuesta menos que esperar lo mismo en días al azar: la señal tiene algo de información. Con la media no se distingue (60,75 %), y no basta para ganar a DCA. En World no se distingue del azar. |
+| B | Bootstrap estacionario de (mercado, efectivo), 1.000 historias por serie y bloque | Historias en zona de mito: EE. UU. 77,7 % (bloques de 1 año) y 87,4 % (5 años); en zona de cierto, 2,2 % y 0,9 %. World: 62,2–63,5 % mito y 18,7–20,2 % cierto | En la mayoría de las historias remuestreadas de EE. UU. el resultado también cae en zona de mito. World es corta (184 ventanas, unos 25 años) y su rango es ancho. Los bloques rompen las dependencias de más de 1 o 5 años (tendencias largas, regímenes de tipos). |
 | C | French: Japón, Europa y Asia-Pacífico sin Japón, en USD, desde jul 1990 (316 ventanas) | Japón: gana 64,9 %, mediana +0,27 % (**cierto**). Europa: 43,0 %, −0,98 % (intermedia). Asia-Pacífico: 48,7 %, −0,15 % (intermedia). EE. UU. en el mismo periodo: 24,4 %, −3,26 % (mito) | **No se repite fuera de EE. UU.** En Japón esperar ganó; en Europa y Asia-Pacífico, casi empate. Sí se repite el tamaño: donde gana, gana poco (Japón p95 +0,98 %). |
-| D | Superficie: caída 1–40 % × {5, 10, 15, 20, 30} años × efectivo {remunerado, 0 %} en EE. UU. (400) y × {5, 10} en World (160) | EE. UU.: 382 mito, 18 intermedias (16 a 5 años y 2 a 10), 0 cierto. World: 128 mito, 26 intermedias, 6 cierto (caídas del 2–3 %, medianas de +0,05 % a +0,24 %) | El 10 % no es un punto raro. Las únicas zonas de cierto son de World con caídas tan pequeñas que la regla casi es DCA. |
+| D | Superficie: caída 1–40 % × {5, 10, 15, 20, 30} años × efectivo {remunerado, 0 %} en EE. UU. (400) y × {5, 10} en World (160) | EE. UU.: 382 mito, 18 intermedias (16 a 5 años y 2 a 10), 0 cierto. World: 129 mito, 30 intermedias, 1 cierto (caída del 2 % a 10 años con efectivo remunerado: 63,0 %, mediana +0,02 %) | El 10 % no es un punto raro. La única zona de cierto es de World, con una caída tan pequeña que la regla casi es DCA. |
 | E | Caída elegida con las ventanas de EE. UU. que acaban antes de 1976 | Elige el 1 % (mediana −0,06 % antes de 1976). Desde 1976: gana 49,2 %, mediana −0,01 % (intermedia). El 10 % fijo, desde 1976: 21,2 %, −3,74 % | Con el pasado, la mejor caída es la más pequeña posible: la que más se parece a DCA. |
-| F | Espera con tope de 3, 6, 12 y 24 meses | Mejor tope, 3 meses: EE. UU. gana 18,3 %, mediana −0,96 %; World 9,8 %, −0,94 %. Las 8 variantes y los 2 tramos de EE. UU. (antes y después de 1976), en zona de mito | Limitar la espera reduce la pérdida, no la convierte en ganancia. La idea nace de haber visto el resultado. |
-| G | Máximo de 252 sesiones; caída de `^GSPC` sin dividendos (desde 1928); comprar 1 o 5 sesiones tarde | 252 sesiones: EE. UU. 17,6 % / −3,24 %, World 0,0 % / −4,65 %. `^GSPC`: 33,7 % / −1,02 % (con French en las mismas ventanas, 27,2 % / −1,74 %). Tarde: 26,1–29,4 % en EE. UU., 12,5–26,6 % en World | Las 8 variantes, en zona de mito. Con la caída de los titulares (`^GSPC`) hay señal en el 53,6 % de las sesiones (38,8 % con French) y se pierde algo menos. |
-| H | Exceso frente a la prima anualizada de la bolsa sobre el efectivo en la ventana (a posteriori) | Spearman −0,70 en las dos series. EE. UU.: con prima < 2,7 % al año (primer quintil) Caídas gana en el 86,4 %; con prima > 8,5 % (dos últimos), en el 0–2 % | Esperar gana cuando la bolsa apenas supera al efectivo. Solo se sabe al final: no es una señal utilizable. Encaja con Japón: su bolsa rindió unos 3 % al año en USD desde 1990, con letras al 2,7 %. |
+| F | Espera con tope de 3, 6, 12 y 24 meses | Mejor tope, 3 meses: EE. UU. gana 18,3 %, mediana −0,96 %; World 10,3 %, −0,97 %. Las 8 variantes y los 2 tramos de EE. UU. (antes y después de 1976), en zona de mito | Limitar la espera reduce la pérdida, no la convierte en ganancia. La idea nace de haber visto el resultado. |
+| G | Máximo de 252 sesiones; caída de `^GSPC` sin dividendos (desde 1928); comprar 1 o 5 sesiones tarde | 252 sesiones: EE. UU. 17,6 % / −3,24 %, World 0,0 % / −4,12 %. `^GSPC`: 33,7 % / −1,02 % (con French en las mismas ventanas, 27,2 % / −1,74 %). Tarde: 26,1–29,4 % en EE. UU., 12,5–25,5 % en World | Las 8 variantes, en zona de mito. Con la caída de los titulares (`^GSPC`) hay señal en el 53,6 % de las sesiones (38,8 % con French) y se pierde algo menos. |
+| H | Exceso frente a la prima anualizada de la bolsa sobre el efectivo en la ventana (a posteriori) | Spearman −0,70 en EE. UU. y −0,71 en World. EE. UU.: con prima < 2,7 % al año (primer quintil) Caídas gana en el 86,4 %; con prima > 8,5 % (dos últimos), en el 0–2 % | Esperar gana cuando la bolsa apenas supera al efectivo. Solo se sabe al final: no es una señal utilizable. Encaja con Japón: su bolsa rindió unos 3 % al año en USD desde 1990, con letras al 2,7 %. |
 | I | Paradoja de la otra mitad (EE. UU.) | El 29,7 % de las sesiones con señal son de los años 30, sin sesiones sin señal con las que comparar (r12 mediana +3,3 %). Sin los años 30: +15,87 % con señal y +13,96 % sin ella. Mismo peso por década (10 comparables): medianas medias +17,63 % y +14,40 % | Las compras tras una caída fueron mejores en casi todas las décadas. El empate del total es un efecto de composición. |
 
 **Variantes probadas.** Pre-registradas: el caso principal y las 18 de sensibilidad. Exploratorias: 580 resultados de la regla (560 de la superficie, que incluyen las 18 de sensibilidad, y 4 de C, 8 de F y 8 de G), una selección con el pasado (40 caídas candidatas), 8.000 historias de placebo y bootstrap, y los diagnósticos H e I. Con tantas variantes, alguna sale en otra zona por azar.
 
 ### Lo que va en contra del veredicto
 - **Otros mercados (C):** en Japón esperar a una caída del 10 % ganó en el 64,9 % de las ventanas; en Europa y Asia-Pacífico quedó en zona intermedia. El "Mito" se apoya en EE. UU. y en un World que es en gran parte EE. UU.
-- **World no es una segunda prueba independiente:** más de la mitad es EE. UU. (55 % en la parte sintética, más en URTH), y solo da unos 2,5 periodos de 10 años sin solapar. En los 182 meses de inicio comunes, el exceso de EE. UU. y el de World tienen el mismo signo en todos (correlación 0,77), y EE. UU. con esos inicios da 15,4 % y −3,08 %, casi lo mismo que World.
-- **World con caídas del 2–3 % (D):** 6 combinaciones en zona de cierto; con el 3 % a 10 años gana en el 99,5 % de las ventanas. La ventaja es mínima (mediana +0,22 %) y no aparece en EE. UU.
+- **World no es una segunda prueba independiente:** más de la mitad es EE. UU. (55 % en la parte sintética, más en URTH), y solo da unos 2,5 periodos de 10 años sin solapar. En los 182 meses de inicio comunes, el exceso de EE. UU. y el de World tienen el mismo signo en 180 (correlación 0,80), y EE. UU. con esos inicios da 15,4 % y −3,08 %, cerca de World (16,3 % y −2,52 %).
+- **World con caídas pequeñas (D y sensibilidad):** con el 2 % a 10 años, zona de cierto (63,0 %, mediana +0,02 %); con el 5 % (variante pre-registrada), 39,7 %, a 0,3 puntos del corte. Antes de corregir la divisa eran 6 combinaciones en zona de cierto, con medianas de hasta +0,24 %: estos bordes dependen del ruido del tipo de cambio. La ventaja es mínima y no aparece en EE. UU.
 - **Pocas décadas mandan:** sin las ventanas que empiezan entre 1983 y 1997 el veredicto se mantiene, pero en EE. UU. el 65 % y el 82 % de las ventanas de los años 60 y 70 ganan, por el interés.
 - **La señal tiene información (A e I):** comprar en caídas fue mejor que comprar en días al azar y dio mejores rentabilidades a 12 meses en 8 de 10 décadas. El mito no es que las caídas sean malas compras.
-- **En el bootstrap de World (B),** el 17–19 % de las historias caen en zona de cierto.
+- **En el bootstrap de World (B),** el 19–20 % de las historias caen en zona de cierto.
 
 ## 7. Límites
 - **Pocos periodos independientes:** unos 10 de 10 años en EE. UU. y 2,5 en World; las ventanas están solapadas.
