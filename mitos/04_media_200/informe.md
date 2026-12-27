@@ -2,6 +2,8 @@
 
 **Veredicto:** Depende: protege, pero cuesta dinero. En ventanas de 10 años, salir bajo la media de 200 sesiones acaba con más dinero que quedarse en el 33,1 % de las de EE. UU. y el 38,8 % de las del MSCI World en euros (medianas de −11,4 % y −33,5 %), pero cae menos que una mezcla fija con la misma bolsa en el 78,5 % y el 64,1 % (+8,1 y +7,3 pp de caída máxima). La protección de World depende de 2008, y en Europa y Asia-Pacífico desde 1990 la regla ganó dinero (exploratorio).
 
+*Corrección de datos (27 dic 2026).* World se pasa de USD a euros con el EUR/USD de Yahoo (`EURUSD=X`). Comparado con el de la Reserva Federal (FRED `DEXUSEU`), desde agosto de 2010 el valor que Yahoo fecha en un día es, en la práctica, el del día anterior (de 2011 a 2026 se aleja de media 9–25 pb del FRED de la víspera y 22–54 pb del FRED del mismo día). El precio de cada sesión se dividía así por el cambio de la víspera, y la serie diaria en euros ganaba ruido. Se corrige en inversion-lab (rama `divisa-fred`): FRED pasa a ser la fuente en todo el periodo, con su último valor en sus festivos y, después de su último dato, Yahoo de la sesión siguiente. Se elige FRED porque su hora está documentada (mediodía de Nueva York del mismo día), no por el resultado. Esta corrección se decidió **después de ver los resultados publicados**. La regla, los umbrales del veredicto y las variantes no cambian, y se publican las cifras de antes y de después salga lo que salga.
+
 ## 1. La afirmación
 "Sal del mercado cuando el índice pierda la media de 200 sesiones y vuelve cuando la recupere: evitas los grandes desplomes." Es la regla de tendencia más citada del análisis técnico.
 
