@@ -37,8 +37,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from inversion_lab.backtest import contribution_dates
-from inversion_lab.data import cash_growth, get_euro_overnight, load_french_daily, load_prices
+from inversion_lab.backtest import first_month_sessions as primeras_sesiones
+from inversion_lab.data import cash_index as indice_efectivo
+from inversion_lab.data import cut_series as cortar
+from inversion_lab.data import get_euro_overnight, load_french_daily, load_prices
 from inversion_lab.metrics import xirr
 
 DIAS_MES = 30.4375  # 365,25 / 12
@@ -51,37 +53,12 @@ FECHA_FIN_WORLD = "2026-12-09"
 
 # --- Datos -------------------------------------------------------------------------
 
-def cortar(serie: pd.Series, fecha_fin: str, nombre: str) -> pd.Series:
-    """`serie` hasta `fecha_fin` incluida. ValueError si los datos no llegan a esa fecha."""
-    fin = pd.Timestamp(fecha_fin)
-    if serie.index[-1] < fin:
-        raise ValueError(f"{nombre}: los datos acaban el {serie.index[-1].date()} y el análisis "
-                         f"necesita llegar al {fin.date()}. Actualiza la descarga o revisa la fecha de fin.")
-    return serie[serie.index <= fin]
-
-
 def cargar_eeuu() -> tuple[pd.Series, pd.Series]:
     """(precios, efectivo) de EE. UU.: tr_mkt y cash de French, hasta FECHA_FIN_EEUU."""
     d = load_french_daily()
     precios = cortar(d["tr_mkt"], FECHA_FIN_EEUU, "French (EE. UU.)").rename("eeuu")
     efectivo = d["cash"].loc[precios.index].rename("efectivo_eeuu")
     return precios, efectivo
-
-
-def indice_efectivo(tipos: pd.Series, fechas: pd.DatetimeIndex) -> pd.Series:
-    """Índice acumulado G del efectivo en el calendario `fechas`, con G = 1 en la primera.
-
-    G_i = G_{i−1} · cash_growth(tipos, fechas[i−1], fechas[i]) (ACT/360, sin suelo en 0; fines de
-    semana y festivos con el último tipo publicado). ValueError si los tipos no cubren el periodo.
-    """
-    tipos = tipos.dropna().sort_index()
-    if len(fechas) > 1 and tipos.index[-1] < fechas[-2]:
-        raise ValueError(f"Los tipos acaban el {tipos.index[-1].date()} y el índice de efectivo "
-                         f"necesita un tipo del {fechas[-2].date()}")
-    g = np.ones(len(fechas))
-    for i in range(1, len(fechas)):
-        g[i] = g[i - 1] * cash_growth(tipos, fechas[i - 1], fechas[i])
-    return pd.Series(g, index=fechas)
 
 
 def cargar_world() -> tuple[pd.Series, pd.Series]:
@@ -109,18 +86,6 @@ def senal_caida(precios: pd.Series, umbral: float) -> pd.Series:
     senal = vispera <= maximo * (1 - umbral) * (1 + TOLERANCIA)  # NaN -> False
     senal.iloc[0] = False
     return senal.astype(bool)
-
-
-def primeras_sesiones(precios: pd.Series) -> pd.DatetimeIndex:
-    """Primera sesión de cada mes (contribution_dates de inversion-lab), sin el primer mes si la
-    serie empieza después de su primer día hábil."""
-    idx = precios.dropna().index
-    if len(idx) == 0:
-        return pd.DatetimeIndex([])
-    primeras = contribution_dates(precios.to_frame("p"), idx[0], idx[-1], ["p"])
-    if idx[0] > pd.offsets.BMonthBegin().rollback(idx[0]):
-        primeras = primeras[1:]
-    return primeras
 
 
 def ventanas(precios: pd.Series, anos: int) -> list[tuple[pd.DatetimeIndex, pd.Timestamp]]:
