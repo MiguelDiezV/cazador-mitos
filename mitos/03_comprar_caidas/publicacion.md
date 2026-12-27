@@ -4,7 +4,7 @@
 
 Lo he comprobado con una regla concreta: ahorrar lo mismo cada mes y no invertirlo hasta que la bolsa esté un 10 % por debajo de su máximo. Mientras espera, el dinero cobra intereses. Lo comparo con invertir cada mes, en 1.084 periodos de 10 años de la bolsa de EE. UU. (desde 1926) y 184 del MSCI World en euros (desde 2001).
 
-Esperar gana en el 27 % y el 16 % de los periodos. Lo típico es acabar con un 2–3 % menos de dinero; si la caída tarda años en llegar, hasta un 39 % menos.
+Esperar gana en el 27 % y el 16 % de los periodos. Lo típico es acabar con un 2 % menos de dinero (1,7 % y 2,5 %); si la caída tarda años en llegar, hasta un 39 % menos.
 
 Las compras en caídas sí suelen ser buenas. Lo que cuesta es el tiempo fuera del mercado.
 
