@@ -7,13 +7,22 @@ from analisis import (
     analizar_ventanas,
     compras,
     cortar,
+    dif_xirr,
+    estadisticas,
     indice_efectivo,
     por_decada,
+    primeras_sesiones,
+    r12,
     resumen,
+    resumen_ventaja,
     senal_caida,
+    sensibilidad,
     simular,
+    tabla_r12,
+    ventaja_compra,
     ventanas,
     veredicto,
+    zona,
 )
 
 # --- Ejemplo a mano ----------------------------------------------------------
@@ -401,3 +410,138 @@ def test_ventanas_reales_primera_mejor_peor_coinciden_con_bucle(series_reales, c
         r = simular(p, g, senal, fechas, fin)
         for clave_r, valor in esperado.items():
             assert r[clave_r] == pytest.approx(valor, rel=1e-12, abs=1e-12), (clave, i, clave_r)
+
+
+# --- Sensibilidad: zona ------------------------------------------------------------------
+
+def test_zona_bordes():
+    assert zona(0.6, 0.001) == "cierto"
+    assert zona(0.6, 0.0) == "intermedia"
+    assert zona(0.4, -0.001) == "mito"
+    assert zona(0.4, 0.0) == "intermedia"
+    assert zona(0.5, -0.02) == "intermedia"
+    assert zona(0.3, 0.01) == "intermedia"
+
+
+# --- La otra mitad: r12 -------------------------------------------------------------------
+
+def test_r12_a_mano():
+    idx = pd.to_datetime(["2020-01-02", "2020-02-29", "2020-06-01", "2021-01-04", "2021-03-01",
+                          "2021-06-01"])
+    p = pd.Series([100.0, 105.0, 110.0, 120.0, 126.0, 90.0], index=idx)
+    r = r12(p)
+    # 2020-01-02 + 12 meses = 2021-01-02 (sábado): primera sesión >= es el 2021-01-04.
+    assert r.iloc[0] == pytest.approx(120 / 100 - 1)
+    # 2020-02-29 + 12 meses = 2021-02-28: primera sesión >= es el 2021-03-01.
+    assert r.iloc[1] == pytest.approx(126 / 105 - 1)
+    # 2020-06-01 + 12 meses = 2021-06-01, que existe.
+    assert r.iloc[2] == pytest.approx(90 / 110 - 1)
+    # Desde 2021 no hay ninguna sesión 12 meses después.
+    assert r.iloc[3:].isna().all()
+
+
+def test_estadisticas_y_tabla_r12():
+    r = pd.Series([0.10, -0.20, 0.30, np.nan, 0.05])
+    e = estadisticas(r)
+    assert e["n"] == 4
+    assert e["media"] == pytest.approx(0.0625)
+    assert e["mediana"] == pytest.approx(0.075)
+    assert e["pct_positivas"] == pytest.approx(0.75)
+    assert e["p5"] == pytest.approx(np.percentile([0.10, -0.20, 0.30, 0.05], 5))
+    senal = pd.Series([True, True, False, True, False])
+    t = tabla_r12(r, senal)
+    assert list(t.index) == ["con señal", "sin señal", "todas"]
+    assert t.loc["con señal", "n"] == 2 and t.loc["con señal", "media"] == pytest.approx(-0.05)
+    assert t.loc["sin señal", "n"] == 2 and t.loc["sin señal", "media"] == pytest.approx(0.175)
+    assert t.loc["todas", "n"] == 4
+
+
+# --- XIRR ----------------------------------------------------------------------------------
+
+def test_dif_xirr_un_flujo_a_un_ano():
+    # Una aportación y fin a 365 días: la XIRR es W − 1, así que la diferencia es W_caídas − W_DCA.
+    fechas = pd.DatetimeIndex(["2021-01-01"])
+    assert dif_xirr(fechas, pd.Timestamp("2022-01-01"), 1.05, 1.10) == pytest.approx(0.05, abs=1e-9)
+
+
+def test_dif_xirr_iguales_da_cero_y_signo_del_exceso():
+    fechas = pd.date_range("2010-01-01", periods=24, freq="MS")
+    fin = pd.Timestamp("2012-01-02")
+    assert dif_xirr(fechas, fin, 30.0, 30.0) == pytest.approx(0, abs=1e-9)
+    assert dif_xirr(fechas, fin, 30.0, 29.0) < 0 < dif_xirr(fechas, fin, 30.0, 31.0)
+
+
+# --- ¿Se compra más barato? (diagnóstico añadido después de ver el resultado) ----------------
+
+# Sesiones: 1, 2 y 3 de enero; 3 y 4 de febrero; 2 y 3 de marzo de 2020.
+# Señal solo el 3 de febrero (víspera 105 <= 0,9 · 120 = 108).
+IDX_V = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-03", "2020-02-03", "2020-02-04",
+                        "2020-03-02", "2020-03-03"])
+P_V = pd.Series([100.0, 120.0, 105.0, 110.0, 130.0, 140.0, 150.0], index=IDX_V)
+
+
+def test_ventaja_a_mano():
+    senal = senal_caida(P_V, 0.10)
+    assert senal.tolist() == [False, False, False, True, False, False, False]
+    v = ventaja_compra(P_V, None, senal)
+    assert v["t"].tolist() == list(pd.to_datetime(["2020-01-01", "2020-02-03", "2020-03-02"]))
+    assert v["estado"].tolist() == ["espera", "mismo día", "sin señal"]
+    # Enero: aporta a 100 y compra el 3 de febrero a 110, sin interés -> 10 % más caro.
+    assert v["ventaja"].iloc[0] == pytest.approx(100 / 110 - 1)
+    assert v["espera_meses"].iloc[0] == pytest.approx(33 / DIAS_MES)
+    assert v["s"].iloc[0] == pd.Timestamp("2020-02-03")
+    assert v["ventaja"].iloc[1] == 0 and v["espera_meses"].iloc[1] == 0
+    assert np.isnan(v["ventaja"].iloc[2]) and pd.isna(v["s"].iloc[2])
+
+
+def test_ventaja_con_interes():
+    g = pd.Series(1.01 ** np.arange(7), index=IDX_V)
+    v = ventaja_compra(P_V, g, senal_caida(P_V, 0.10))
+    # Del 1 de enero (posición 0) al 3 de febrero (posición 3): G_s / G_t = 1,01³.
+    assert v["ventaja"].iloc[0] == pytest.approx(1.01**3 / (110 / 100) - 1)
+
+
+def test_ventaja_positiva_si_compra_mas_barato():
+    p = pd.Series([100.0, 120.0, 100.0, 90.0, 95.0],
+                  index=pd.to_datetime(["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-06", "2020-02-03"]))
+    v = ventaja_compra(p, None, senal_caida(p, 0.10))
+    # Señal el 6 de enero (víspera 100 <= 108): la aportación del 1 de enero compra a 90.
+    assert v["ventaja"].iloc[0] == pytest.approx(100 / 90 - 1)
+
+
+def test_resumen_ventaja_y_tramos():
+    v = pd.DataFrame({
+        "espera_meses": [0.0, 2.0, 3.0, 5.0, 13.0, 30.0, np.nan],
+        "ventaja": [0.0, 0.05, 0.02, -0.01, -0.10, -0.30, np.nan],
+        "estado": ["mismo día", "espera", "espera", "espera", "espera", "espera", "sin señal"]})
+    res, tramos = resumen_ventaja(v)
+    assert (res["meses"], res["mismo_dia"], res["sin_senal"], res["esperan"]) == (7, 1, 1, 5)
+    assert res["pct_ventaja_pos"] == pytest.approx(2 / 5)
+    assert res["mediana"] == pytest.approx(-0.01)
+    assert res["mediana_espera"] == pytest.approx(5.0)
+    # (0, 3]: 2 y 3 meses; (3, 12]: 5; (12, 24]: 13; > 24: 30.
+    assert tramos["n"].tolist() == [2, 1, 1, 1]
+    assert tramos["pct_ventaja_pos"].tolist() == pytest.approx([1.0, 0.0, 0.0, 0.0])
+    assert tramos["mediana"].tolist() == pytest.approx([0.035, -0.01, -0.10, -0.30])
+
+
+def test_primeras_sesiones_descarta_primer_mes_incompleto():
+    p = pd.Series(1.0, index=pd.bdate_range("2020-01-06", "2020-03-31"))
+    assert list(primeras_sesiones(p)) == list(pd.to_datetime(["2020-02-03", "2020-03-02"]))
+
+
+# --- Sensibilidad con datos reales: el caso principal sale idéntico al publicado -----------
+
+def test_sensibilidad_reproduce_el_caso_principal_publicado(series_reales):
+    from pathlib import Path
+    carpeta = Path(__file__).parent / "resultados"
+    variantes = [("eeuu", 0.10, 10, "remunerado"), ("world", 0.10, 10, "remunerado")]
+    sens = sensibilidad(series_reales, variantes).set_index("serie")
+    for clave in ("eeuu", "world"):
+        publicado = resumen(pd.read_csv(carpeta / f"principal_{clave}.csv", parse_dates=["inicio", "fin"]))
+        fila = sens.loc[clave]
+        assert fila["n_ventanas"] == publicado["n_ventanas"]
+        assert fila["n_empates"] == publicado["n_empates"]
+        assert fila["pct_gana"] == publicado["pct_gana"]
+        assert fila["mediana"] == pytest.approx(publicado["mediana"], abs=1e-6)
+        assert fila["p5"] == pytest.approx(publicado["p5"], abs=1e-6)

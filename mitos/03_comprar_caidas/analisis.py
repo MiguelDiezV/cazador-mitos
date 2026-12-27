@@ -31,6 +31,7 @@ Datos (aclaración del 27 dic 2026, tras validarlos y antes de calcular resultad
 Uso (desde la raíz del repo): python mitos/03_comprar_caidas/analisis.py
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +39,7 @@ import pandas as pd
 
 from inversion_lab.backtest import contribution_dates
 from inversion_lab.data import cash_growth, get_euro_overnight, load_french_daily, load_prices
+from inversion_lab.metrics import xirr
 
 DIAS_MES = 30.4375  # 365,25 / 12
 TOLERANCIA = 1e-12  # 90/100 − 1 no es exactamente −0,10 en coma flotante
@@ -109,20 +111,27 @@ def senal_caida(precios: pd.Series, umbral: float) -> pd.Series:
     return senal.astype(bool)
 
 
-def ventanas(precios: pd.Series, anos: int) -> list[tuple[pd.DatetimeIndex, pd.Timestamp]]:
-    """(fechas_aportacion, fin) de cada ventana de `anos` años, una por mes de inicio.
-
-    fechas_aportacion: primera sesión de 12 * anos meses seguidos (contribution_dates de
-    inversion-lab). fin: primera sesión del mes siguiente a la última aportación.
-    Se descarta el primer mes si la serie empieza después de su primer día hábil, y cualquier
-    ventana a la que le falte un mes en la serie.
-    """
+def primeras_sesiones(precios: pd.Series) -> pd.DatetimeIndex:
+    """Primera sesión de cada mes (contribution_dates de inversion-lab), sin el primer mes si la
+    serie empieza después de su primer día hábil."""
     idx = precios.dropna().index
     if len(idx) == 0:
-        return []
+        return pd.DatetimeIndex([])
     primeras = contribution_dates(precios.to_frame("p"), idx[0], idx[-1], ["p"])
     if idx[0] > pd.offsets.BMonthBegin().rollback(idx[0]):
         primeras = primeras[1:]
+    return primeras
+
+
+def ventanas(precios: pd.Series, anos: int) -> list[tuple[pd.DatetimeIndex, pd.Timestamp]]:
+    """(fechas_aportacion, fin) de cada ventana de `anos` años, una por mes de inicio.
+
+    fechas_aportacion: primera sesión de 12 * anos meses seguidos (primeras_sesiones).
+    fin: primera sesión del mes siguiente a la última aportación.
+    Se descarta el primer mes si la serie empieza después de su primer día hábil, y cualquier
+    ventana a la que le falte un mes en la serie.
+    """
+    primeras = primeras_sesiones(precios)
     meses = primeras.year * 12 + primeras.month
     n = 12 * anos
     salida = []
@@ -270,6 +279,167 @@ def por_decada(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(filas).set_index("decada")
 
 
+# --- Sensibilidad (pre-registrada: 18 variantes) --------------------------------------
+
+UMBRALES = (0.05, 0.10, 0.20)
+VARIANTES = ([("eeuu", u, a, e) for u in UMBRALES for a in (10, 20) for e in ("remunerado", "0%")]
+             + [("world", u, 10, e) for u in UMBRALES for e in ("remunerado", "0%")])
+
+
+def zona(pct_gana: float, mediana: float) -> str:
+    """Los dos cortes del veredicto aplicados a una sola serie: cierto / mito / intermedia."""
+    if pct_gana >= 0.6 and mediana > 0:
+        return "cierto"
+    if pct_gana <= 0.4 and mediana < 0:
+        return "mito"
+    return "intermedia"
+
+
+def sensibilidad(series: dict[str, tuple[pd.Series, pd.Series]], variantes=VARIANTES) -> pd.DataFrame:
+    """Una fila por variante (serie, umbral, años, efectivo): resumen sin empates y zona.
+
+    series: {"eeuu": (precios, efectivo), "world": (...)}; efectivo "0%" usa None.
+    """
+    filas = []
+    for clave, umbral, anos, ef in variantes:
+        precios, efectivo = series[clave]
+        df = analizar_ventanas(precios, efectivo if ef == "remunerado" else None, umbral, anos)
+        r = resumen(df)
+        filas.append({"serie": clave, "umbral": umbral, "anos": anos, "efectivo": ef,
+                      "n_ventanas": r["n_ventanas"], "n_empates": r["n_empates"],
+                      "pct_gana": r["pct_gana"], "mediana": r["mediana"], "p5": r["p5"], "p95": r["p95"],
+                      "mediana_espera": df["espera_media"].median(),
+                      "mediana_sin_invertir": df["pct_sin_invertir"].median(),
+                      "zona": zona(r["pct_gana"], r["mediana"])})
+    return pd.DataFrame(filas)
+
+
+# --- La otra mitad de la frase (pre-registrada, informa) ------------------------------
+
+def r12(precios: pd.Series) -> pd.Series:
+    """r12_d = P[primera sesión >= d + 12 meses naturales] / P[d] − 1; NaN si esa sesión no existe.
+
+    Mira al futuro a propósito: mide qué tal salió comprar el día d, no es una señal.
+    """
+    idx = precios.index
+    pos = idx.searchsorted(idx + pd.DateOffset(months=12))
+    ok = pos < len(idx)
+    p = precios.to_numpy(dtype=float)
+    out = np.full(len(idx), np.nan)
+    out[ok] = p[pos[ok]] / p[ok] - 1
+    return pd.Series(out, index=idx)
+
+
+def estadisticas(r: pd.Series) -> dict:
+    """n, media, mediana, % positivas y p5 de una serie de rentabilidades (sin NaN)."""
+    r = r.dropna()
+    return {"n": len(r), "media": r.mean(), "mediana": r.median(),
+            "pct_positivas": (r > 0).mean(), "p5": r.quantile(0.05)}
+
+
+def tabla_r12(r: pd.Series, senal: pd.Series) -> pd.DataFrame:
+    """r12 de las sesiones con señal, sin señal y todas. Las sesiones se solapan: sin p-valores."""
+    filas = {"con señal": r[senal], "sin señal": r[~senal], "todas": r}
+    return pd.DataFrame({k: estadisticas(v) for k, v in filas.items()}).T
+
+
+def otra_mitad(series: dict[str, tuple[pd.Series, pd.Series]], umbral: float = 0.10) -> pd.DataFrame:
+    """Tabla larga: serie, periodo ("toda" o década, solo EE. UU.), grupo y estadísticas de r12."""
+    filas = []
+    for clave, (precios, _) in series.items():
+        r = r12(precios)
+        senal = senal_caida(precios, umbral)
+        trozos = {"toda": slice(None)}
+        if clave == "eeuu":
+            decadas = (precios.index.year // 10) * 10
+            trozos |= {f"{d}s": decadas == d for d in sorted(set(decadas))}
+        for periodo, sel in trozos.items():
+            t = tabla_r12(r[sel], senal[sel])
+            for grupo, fila in t.iterrows():
+                filas.append({"serie": clave, "periodo": periodo, "grupo": grupo, **fila.to_dict()})
+    out = pd.DataFrame(filas)
+    out["n"] = out["n"].astype(int)
+    return out
+
+
+# --- XIRR (pre-registrada, informa) ----------------------------------------------------
+
+def dif_xirr(fechas: pd.DatetimeIndex, fin: pd.Timestamp, w_dca: float, w_caidas: float) -> float:
+    """XIRR(Caídas) − XIRR(DCA) en tanto por uno al año, con los mismos flujos: −1 en cada
+    aportación y la riqueza final en fin (inversion_lab.metrics.xirr)."""
+    fechas_flujo = list(fechas) + [fin]
+    aportes = [-1.0] * len(fechas)
+    return xirr(fechas_flujo, aportes + [w_caidas]) - xirr(fechas_flujo, aportes + [w_dca])
+
+
+def xirr_ventanas(precios: pd.Series, df: pd.DataFrame, anos: int) -> pd.Series:
+    """dif_xirr de cada ventana de `df` (salida de analizar_ventanas), indexada por inicio."""
+    v = {f[0]: (f, fin) for f, fin in ventanas(precios, anos)}
+    return pd.Series([dif_xirr(*v[fila.inicio], fila.w_dca, fila.w_caidas) for fila in df.itertuples()],
+                     index=df["inicio"])
+
+
+# --- Diagnóstico añadido DESPUÉS de ver el resultado principal (no pre-registrado) -------
+# ¿Se compra más barato? Mira cada aportación por separado, sin ventanas.
+
+def ventaja_compra(precios: pd.Series, efectivo: pd.Series | None, senal: pd.Series) -> pd.DataFrame:
+    """Una fila por mes de la serie completa: aportación en t (primera sesión del mes) y compra en
+    s = primera sesión >= t con señal (hasta el final de la serie, sin ventana).
+
+    ventaja = (G_s / G_t) / (P_s / P_t) − 1: positiva si esperar compró más barato, contando el interés.
+    estado: "espera" (s > t), "mismo día" (s = t, ventaja 0) o "sin señal" (no hay señal hasta el
+    final de la serie: ventaja y espera NaN).
+    """
+    idx = precios.index
+    p = precios.to_numpy(dtype=float)
+    g = np.ones(len(idx)) if efectivo is None else efectivo.to_numpy(dtype=float)
+    t = idx.get_indexer(primeras_sesiones(precios))
+    con_senal = np.flatnonzero(senal.to_numpy(dtype=bool))
+    k = np.searchsorted(con_senal, t)
+    hay = k < len(con_senal)
+    s = np.where(hay, con_senal[np.minimum(k, len(con_senal) - 1)], -1)
+    ventaja = np.full(len(t), np.nan)
+    espera = np.full(len(t), np.nan)
+    ventaja[hay] = (g[s[hay]] / g[t[hay]]) / (p[s[hay]] / p[t[hay]]) - 1
+    espera[hay] = (idx[s[hay]] - idx[t[hay]]).days / DIAS_MES
+    estado = np.where(~hay, "sin señal", np.where(s == t, "mismo día", "espera"))
+    fecha_s = np.where(hay, idx.values[np.maximum(s, 0)], np.datetime64("NaT"))
+    return pd.DataFrame({"t": idx[t], "s": pd.DatetimeIndex(fecha_s),
+                         "espera_meses": espera, "ventaja": ventaja, "estado": estado})
+
+
+TRAMOS_ESPERA = [(0, 3, "hasta 3 meses"), (3, 12, "3-12 meses"), (12, 24, "12-24 meses"),
+                 (24, np.inf, "más de 24 meses")]
+
+
+def resumen_ventaja(v: pd.DataFrame) -> tuple[dict, pd.DataFrame]:
+    """Entre las que esperan: n, % con ventaja > 0, mediana, p5, p95 y mediana de la espera; aparte,
+    las que invierten el mismo día y las que no encuentran señal. Y la tabla por tramos de espera
+    (tramo (a, b]: más de a meses y hasta b)."""
+    esp = v[v["estado"] == "espera"]
+    res = {"meses": len(v), "mismo_dia": int((v["estado"] == "mismo día").sum()),
+           "sin_senal": int((v["estado"] == "sin señal").sum()), "esperan": len(esp),
+           "pct_ventaja_pos": (esp["ventaja"] > 0).mean(), "mediana": esp["ventaja"].median(),
+           "p5": esp["ventaja"].quantile(0.05), "p95": esp["ventaja"].quantile(0.95),
+           "mediana_espera": esp["espera_meses"].median()}
+    filas = []
+    for a, b, nombre in TRAMOS_ESPERA:
+        tr = esp[(esp["espera_meses"] > a) & (esp["espera_meses"] <= b)]
+        filas.append({"tramo": nombre, "n": len(tr),
+                      "pct_ventaja_pos": (tr["ventaja"] > 0).mean() if len(tr) else np.nan,
+                      "mediana": tr["ventaja"].median() if len(tr) else np.nan})
+    return res, pd.DataFrame(filas)
+
+
+def decadas_efectivo(precios: pd.Series, efectivo: pd.Series, umbral: float = 0.10,
+                     anos: int = 10) -> pd.DataFrame:
+    """Diagnóstico añadido después de ver el resultado: por década de inicio, con efectivo
+    remunerado y al 0 %, para ver cuánto de las victorias viene del interés."""
+    rem = por_decada(analizar_ventanas(precios, efectivo, umbral, anos))
+    cero = por_decada(analizar_ventanas(precios, None, umbral, anos))
+    return rem.add_suffix("_remunerado").join(cero.add_suffix("_0pct"))
+
+
 # --- Caso principal -------------------------------------------------------------------
 
 UMBRAL = 0.10
@@ -308,13 +478,33 @@ def _imprimir_extremos(nombre: str, precios, efectivo, senal, df: pd.DataFrame) 
     print()
 
 
+def _pct(x: float) -> str:
+    return f"{x:+.2%}"
+
+
+def _publicado_igual(path: Path, df: pd.DataFrame) -> bool | None:
+    """¿El CSV ya publicado coincide con df (6 decimales)? None si aún no existe."""
+    if not path.exists():
+        return None
+    antes = pd.read_csv(path, parse_dates=["inicio", "fin"])
+    if antes.shape != df.shape or not antes[["inicio", "fin"]].equals(df[["inicio", "fin"]]):
+        return False
+    num = df.columns.drop(["inicio", "fin"])
+    return bool(np.allclose(antes[num].to_numpy(), df[num].to_numpy(), rtol=0, atol=5e-7))
+
+
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # en Windows, redirigido a un archivo, sería cp1252
     RESULTADOS.mkdir(exist_ok=True)
     series = {"EE. UU.": ("eeuu", *cargar_eeuu()), "World": ("world", *cargar_world())}
     resultados = {}
     for nombre, (clave, precios, efectivo) in series.items():
         df = analizar_ventanas(precios, efectivo, UMBRAL, ANOS)
-        df.to_csv(RESULTADOS / f"principal_{clave}.csv", index=False, float_format="%.6f")
+        path = RESULTADOS / f"principal_{clave}.csv"
+        igual = _publicado_igual(path, df)
+        if igual is False:
+            raise RuntimeError(f"{path.name} no coincide con el caso principal ya publicado")
+        df.to_csv(path, index=False, float_format="%.6f")
         resultados[nombre] = (df, resumen(df))
 
     print(f"# Caso principal: caída >= {UMBRAL:.0%}, ventanas de {ANOS} años, efectivo remunerado\n")
@@ -331,7 +521,68 @@ def main() -> None:
     tabla = por_decada(resultados["EE. UU."][0])
     print(tabla.to_string(formatters={"pct_gana": "{:.0%}".format, "mediana": "{:+.2%}".format}))
     print()
-    print(f"Veredicto según la regla: {veredicto(resultados['EE. UU.'][1], resultados['World'][1])}")
+    print(f"Veredicto según la regla: {veredicto(resultados['EE. UU.'][1], resultados['World'][1])}\n")
+
+    datos = {clave: (precios, efectivo) for clave, precios, efectivo in series.values()}
+
+    # Sensibilidad (pre-registrada)
+    sens = sensibilidad(datos)
+    sens.to_csv(RESULTADOS / "sensibilidad.csv", index=False, float_format="%.6f")
+    for nombre, (clave, _, _) in series.items():
+        fila = sens[(sens.serie == clave) & (sens.umbral == UMBRAL) & (sens.anos == ANOS)
+                    & (sens.efectivo == "remunerado")].iloc[0]
+        r = resultados[nombre][1]
+        igual = (fila.n_ventanas, fila.n_empates, fila.pct_gana, fila.mediana) == (
+            r["n_ventanas"], r["n_empates"], r["pct_gana"], r["mediana"])
+        print(f"Caso principal de {nombre} en la sensibilidad idéntico al publicado: {igual}")
+        if not igual:
+            raise RuntimeError("La sensibilidad no reproduce el caso principal")
+    print("\n# Sensibilidad (18 variantes pre-registradas)")
+    print(sens.to_string(index=False, formatters={
+        "umbral": "{:.0%}".format, "pct_gana": "{:.1%}".format, "mediana": _pct, "p5": _pct, "p95": _pct,
+        "mediana_espera": "{:.1f}".format, "mediana_sin_invertir": "{:.1%}".format}))
+    print(f"Zonas: {sens.zona.value_counts().to_dict()}\n")
+
+    # La otra mitad de la frase (pre-registrada)
+    om = otra_mitad(datos, UMBRAL)
+    om.to_csv(RESULTADOS / "otra_mitad.csv", index=False, float_format="%.6f")
+    print("# La otra mitad: rentabilidad a 12 meses tras cada sesión (sesiones solapadas: sin p-valores)")
+    print(om.to_string(index=False, formatters={"media": _pct, "mediana": _pct, "p5": _pct,
+                                                 "pct_positivas": "{:.1%}".format}))
+    print()
+
+    # XIRR (pre-registrada)
+    print("# Diferencia de XIRR (Caídas − DCA), caso principal, sin empates, pp al año")
+    for nombre, (clave, precios, _) in series.items():
+        df = resultados[nombre][0]
+        d = xirr_ventanas(precios, df[df["exceso"] != 0], ANOS) * 100
+        print(f"{nombre}: ventanas {len(d)}  mediana {d.median():+.2f}  p5 {d.quantile(0.05):+.2f}  "
+              f"p95 {d.quantile(0.95):+.2f}  (exceso > 0 y XIRR > 0 coinciden: "
+              f"{bool(((df.loc[df['exceso'] != 0, 'exceso'] > 0).to_numpy() == (d > 0).to_numpy()).all())})")
+    print()
+
+    # Diagnósticos añadidos después de ver el resultado principal (no pre-registrados)
+    print("# Diagnóstico añadido después de ver el resultado: ¿se compra más barato?")
+    filas_res, filas_tramos = [], []
+    for nombre, (clave, precios, efectivo) in series.items():
+        res, tramos = resumen_ventaja(ventaja_compra(precios, efectivo, senal_caida(precios, UMBRAL)))
+        filas_res.append({"serie": clave, **res})
+        filas_tramos.append(tramos.assign(serie=clave))
+    vres = pd.DataFrame(filas_res)
+    vtramos = pd.concat(filas_tramos)[["serie", "tramo", "n", "pct_ventaja_pos", "mediana"]]
+    vres.to_csv(RESULTADOS / "compra_mas_barata.csv", index=False, float_format="%.6f")
+    vtramos.to_csv(RESULTADOS / "compra_por_espera.csv", index=False, float_format="%.6f")
+    print(vres.to_string(index=False, formatters={"pct_ventaja_pos": "{:.1%}".format, "mediana": _pct,
+                                                   "p5": _pct, "p95": _pct, "mediana_espera": "{:.1f}".format}))
+    print(vtramos.to_string(index=False, formatters={"pct_ventaja_pos": "{:.1%}".format, "mediana": _pct}))
+    print()
+
+    print("# Diagnóstico añadido después de ver el resultado: EE. UU. por década, efectivo remunerado y al 0 %")
+    _, precios_us, efectivo_us = series["EE. UU."]
+    dec = decadas_efectivo(precios_us, efectivo_us, UMBRAL, ANOS)
+    dec.to_csv(RESULTADOS / "decadas_efectivo.csv", float_format="%.6f")
+    print(dec.to_string(formatters={c: ("{:.0%}".format if c.startswith("pct") else _pct)
+                                    for c in dec.columns if c.startswith(("pct", "mediana"))}))
 
 
 if __name__ == "__main__":
