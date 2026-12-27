@@ -4,6 +4,7 @@ import pytest
 
 from analisis import (
     DIAS_MES,
+    TOLERANCIA,
     analizar_ventanas,
     compras,
     cortar,
@@ -129,31 +130,36 @@ def test_calendario_distinto_da_error():
 # --- Contraste independiente: bucle día a día con caja y participaciones ------
 
 def _bucle(p, g, senal, fechas, fin):
+    """Referencia independiente: recorre la ventana sesión a sesión con caja y participaciones.
+
+    Trabaja con arrays (posiciones) para poder recorrer las 1268 ventanas reales en segundos;
+    la lógica es la misma sesión a sesión.
+    """
     idx = p.index
-    aportes = set(fechas)
+    pv, gv, sv = p.to_numpy(dtype=float), g.to_numpy(dtype=float), senal.to_numpy(dtype=bool)
+    aportes = set(idx.get_indexer(pd.DatetimeIndex(fechas)).tolist())
+    i0, f = idx.get_loc(fechas[0]), idx.get_loc(fin)
     caja = part = part_dca = 0.0
     pendientes, esperas = [], []
-    anterior = None
-    for d in idx[idx.get_loc(fechas[0]): idx.get_loc(fin) + 1]:
-        if anterior is not None:
-            caja *= g[d] / g[anterior]
-        anterior = d
-        if d == fin:
+    for d in range(i0, f + 1):
+        if d > i0:
+            caja *= gv[d] / gv[d - 1]
+        if d == f:
             break
         if d in aportes:
             caja += 1.0
-            part_dca += 1.0 / p[d]
+            part_dca += 1.0 / pv[d]
             pendientes.append(d)
-        if senal[d] and caja > 0:
-            part += caja / p[d]
+        if sv[d] and caja > 0:
+            part += caja / pv[d]
             caja = 0.0
-            esperas += [(d - x).days for x in pendientes]
+            esperas += [(idx[d] - idx[x]).days for x in pendientes]
             pendientes = []
     sin_invertir = len(pendientes)
-    esperas += [(fin - x).days for x in pendientes]
+    esperas += [(idx[f] - idx[x]).days for x in pendientes]
     return {
-        "w_dca": part_dca * p[fin],
-        "w_caidas": part * p[fin] + caja,
+        "w_dca": part_dca * pv[f],
+        "w_caidas": part * pv[f] + caja,
         "pct_sin_invertir": sin_invertir / len(fechas),
         "espera_media": np.mean(esperas) / DIAS_MES,
     }
@@ -398,18 +404,18 @@ def series_reales():
 
 
 @pytest.mark.parametrize("clave", ["eeuu", "world"])
-def test_ventanas_reales_primera_mejor_peor_coinciden_con_bucle(series_reales, clave):
+def test_todas_las_ventanas_reales_coinciden_con_bucle(series_reales, clave):
+    """Auditoría: las 1084 + 184 ventanas del caso principal, simular frente al bucle día a día."""
     p, g = series_reales[clave]
-    df = analizar_ventanas(p, g, 0.10, 10)
     senal = senal_caida(p, 0.10)
-    v = {f[0]: (f, fin) for f, fin in ventanas(p, 10)}
-    sin = df[df["exceso"] != 0]
-    for i in (df.index[0], sin["exceso"].idxmax(), sin["exceso"].idxmin()):
-        fechas, fin = v[df.loc[i, "inicio"]]
+    peor = 0.0
+    for fechas, fin in ventanas(p, 10):
         esperado = _bucle(p, g, senal, fechas, fin)
         r = simular(p, g, senal, fechas, fin)
-        for clave_r, valor in esperado.items():
-            assert r[clave_r] == pytest.approx(valor, rel=1e-12, abs=1e-12), (clave, i, clave_r)
+        for k, valor in esperado.items():
+            dif = abs(r[k] - valor) / abs(valor) if valor else abs(r[k])
+            peor = max(peor, dif)
+    assert peor < 1e-10, peor
 
 
 # --- Sensibilidad: zona ------------------------------------------------------------------
@@ -545,3 +551,49 @@ def test_sensibilidad_reproduce_el_caso_principal_publicado(series_reales):
         assert fila["pct_gana"] == publicado["pct_gana"]
         assert fila["mediana"] == pytest.approx(publicado["mediana"], abs=1e-6)
         assert fila["p5"] == pytest.approx(publicado["p5"], abs=1e-6)
+
+
+# --- Auditoría (fase 1): umbral exacto y propiedades ---------------------------------------
+
+def test_umbral_compara_con_menor_o_igual():
+    # Con la tolerancia, < y <= solo difieren si la víspera vale exactamente el umbral en coma
+    # flotante. Este test usa ese valor: la prueba de mutación "< en vez de <=" sobrevivía sin él.
+    umbral_exacto = 100.0 * (1 - 0.10) * (1 + TOLERANCIA)
+    p = pd.Series([100.0, umbral_exacto, 95.0], index=pd.bdate_range("2020-01-06", periods=3))
+    assert senal_caida(p, 0.10).tolist() == [False, False, True]
+    p_encima = p.copy()
+    p_encima.iloc[1] = np.nextafter(umbral_exacto, np.inf)
+    assert senal_caida(p_encima, 0.10).tolist() == [False, False, False]
+
+
+@pytest.mark.parametrize("semilla", [1, 2, 3])
+@pytest.mark.parametrize("c_precio, c_efectivo", [(7.3, 1.0), (1.0, 0.04), (250.0, 3.0)])
+def test_escalar_precios_o_efectivo_no_cambia_nada(semilla, c_precio, c_efectivo):
+    p, g, senal, fechas, fin = _caso_contraste(semilla, 0.10)
+    base = simular(p, g, senal, fechas, fin)
+    p2, g2 = p * c_precio, g * c_efectivo
+    senal2 = senal_caida(p2, 0.10)
+    assert senal2.equals(senal)
+    otro = simular(p2, g2, senal2, fechas, fin)
+    for k in base:
+        assert otro[k] == pytest.approx(base[k], rel=1e-12, abs=1e-13), k
+
+
+@pytest.mark.parametrize("semilla", [1, 2, 3])
+@pytest.mark.parametrize("umbral", [0.05, 0.10, 0.20])
+def test_si_bolsa_y_efectivo_rinden_lo_mismo_el_exceso_es_cero(semilla, umbral):
+    # Efectivo = mismo índice que la bolsa: esperar o comprar da lo mismo, haya señal o no.
+    p, _, _, fechas, fin = _caso_contraste(semilla, umbral)
+    r = simular(p, p * 0.5, senal_caida(p, umbral), fechas, fin)
+    assert r["exceso"] == pytest.approx(0, abs=1e-12)
+    assert r["w_caidas"] == pytest.approx(r["w_dca"], rel=1e-12)
+
+
+@pytest.mark.parametrize("anos", [1, 2])
+def test_invertidas_mas_sin_invertir_suman_12_por_anos(anos):
+    p, g, senal, _, _ = _caso_contraste(3, 0.20)
+    for fechas, fin in ventanas(p, anos):
+        assert len(fechas) == 12 * anos
+        r = simular(p, g, senal, fechas, fin)
+        invertidas = int(compras(p, g, senal, fechas, fin)["aportaciones"].sum())
+        assert invertidas + round(r["pct_sin_invertir"] * 12 * anos) == 12 * anos
