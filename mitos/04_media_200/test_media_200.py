@@ -450,3 +450,17 @@ def test_crisis_a_mano():
     assert fila["rent_media200"] == pytest.approx(-0.01) and fila["caida_media200"] == pytest.approx(1 - 0.99 / 1.1)
     # Rendimientos del tramo: los ganan las posiciones del 31 ene, 14 feb y 20 mar → fuera 2 de 3.
     assert fila["pct_fuera"] == pytest.approx(2 / 3)
+
+
+def test_publicado_igual(tmp_path):
+    from analisis import publicado_igual
+    p, g = _aleatorios(1500, 10)
+    df = analizar(p, g, posicion(p, 100), 2)
+    path = tmp_path / "principal.csv"
+    assert publicado_igual(path, df) is None
+    df.to_csv(path, index=False, float_format="%.6f")
+    assert publicado_igual(path, df) is True
+    otro = df.copy()
+    otro.loc[3, "exceso"] += 1e-4
+    assert publicado_igual(path, otro) is False
+    assert publicado_igual(path, df.iloc[1:].reset_index(drop=True)) is False

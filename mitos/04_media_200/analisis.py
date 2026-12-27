@@ -500,6 +500,19 @@ def caso_principal(series: dict) -> dict:
     return out
 
 
+def publicado_igual(path: Path, df: pd.DataFrame) -> bool | None:
+    """¿El CSV ya publicado coincide con df (6 decimales)? None si aún no existe."""
+    if not path.exists():
+        return None
+    antes = pd.read_csv(path, parse_dates=["inicio", "fin"])
+    if antes.shape != df.shape or list(antes.columns) != list(df.columns):
+        return False
+    if not antes[["inicio", "fin"]].equals(df[["inicio", "fin"]]):
+        return False
+    num = df.columns.drop(["inicio", "fin"])
+    return bool(np.allclose(antes[num].to_numpy(float), df[num].to_numpy(float), rtol=0, atol=5e-7))
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")  # en Windows, redirigido a un archivo, sería cp1252
     RESULTADOS.mkdir(exist_ok=True)
@@ -508,7 +521,10 @@ def main() -> None:
     print(f"# Caso principal: media de {MEDIA} sesiones, revisión diaria, coste {COSTE:.2%}, ventanas de {ANOS} años\n")
     for clave, nombre in (("eeuu", "EE. UU."), ("world", "World")):
         df, res = principal[clave]
-        df.to_csv(RESULTADOS / f"principal_{clave}.csv", index=False, float_format="%.6f")
+        path = RESULTADOS / f"principal_{clave}.csv"
+        if publicado_igual(path, df) is False:
+            raise RuntimeError(f"{path.name} no coincide con el caso principal ya publicado")
+        df.to_csv(path, index=False, float_format="%.6f")
         imprimir_resumen(nombre, res)
     print(f"Veredicto según la regla: {veredicto(principal['eeuu'][1], principal['world'][1])}\n")
 
