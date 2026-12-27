@@ -175,6 +175,18 @@ Definidos en la sección 2 antes de calcularlos (commit `4ebeefb`); resultados e
 
 **Variantes probadas.** Pre-registradas: 28, con el caso principal. Exploratorias: 204 resultados de la regla (195 de D, 3 de C y 6 de F), una selección entre 39 medias (E), 4.000 placebos, 4.000 historias de bootstrap y 18 subconjuntos de ventanas (G, H). Con tantas, alguna sale en otra zona por azar.
 
+### Contraste de la corrección de la divisa (definido el 27 dic 2026, después de ver los resultados con FRED y antes de calcularlo; no decide)
+Caso principal de World (media de 200, revisión diaria, coste del 0,10 %, EONIA/€STR, 10 años, al menos 300 sesiones anteriores) con cuatro versiones de los datos. Código en `contraste_divisa.py`; resultado en `resultados/contraste_divisa.csv`.
+
+1. **Antes:** World con el EUR/USD de antes de la corrección: Yahoo; FRED antes de dic-2003, en las fechas sin Yahoo y donde Yahoo se aleja más de un 2 % de FRED.
+2. **FRED:** World con el EUR/USD corregido (el de las cifras de este informe).
+3. **Yahoo desplazado:** Yahoo de la sesión siguiente desde el 1 nov 2010 (el último día, el último dato de Yahoo); Yahoo del mismo día desde dic-2003 hasta el 31 oct 2010; FRED antes, en las fechas sin Yahoo y donde el valor usado se aleja más de un 2 % del FRED del mismo día. La fecha se fijó antes de comprobar cuándo empieza el desfase; los datos lo sitúan a principios de agosto de 2010. Se mantiene la fecha fijada.
+4. **EUNL.DE:** el ETF iShares Core MSCI World UCITS en Xetra, en EUR y sin conversión (acumulación: dividendos reinvertidos dentro del fondo, con su comisión). Cierre ajustado de Yahoo de la caché de inversion-lab (`data/raw/EUNL.DE.csv`, desde el 25 sep 2009), cortado el 9 dic 2026, con su calendario y EONIA/€STR. Sus primeros datos son poco líquidos (precio sin cambio en el 39 % de las sesiones de 2009 y el 9 % de las de 2010), y la señal de las primeras ventanas los usa.
+
+- **Mismas fechas:** las cuatro, en las ventanas que empiezan de feb 2011 a dic 2016 (con EUNL.DE hay 344 sesiones antes del 1 feb 2011). Las tres de World también en sus 170 ventanas.
+- **Qué se da:** % en que gana, mediana del exceso, % en que protege y mediana de la mejora.
+- **Regla, fijada antes de calcular:** la protección en World **no es firme** si, en las mismas ventanas, el % en que protege varía más de 10 puntos entre las versiones, o si alguna versión queda en otra zona de protección (≥ 60 % y mediana > 0). En ese caso se dirá en el veredicto y aquí abajo.
+
 ### Lo que va en contra del veredicto
 - **Otros mercados (C):** Europa y Asia-Pacífico desde 1990 caerían en "Cierto" y Japón en "Mito". El "pierde dinero" se apoya en EE. UU. y en un World con mucho EE. UU.
 - **La protección de World depende de 2008 (G, H):** sin las 77 ventanas que lo tocan, protege en el 38,7 %.
