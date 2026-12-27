@@ -28,11 +28,13 @@ Abajo están el plan completo y el estado actual. Cuando cerremos un mito, actua
 
 # Contexto: Cazador de mitos financieros
 
-## Estado actual (actualizado: 11 dic 2026)
+## Estado actual (actualizado: 27 dic 2026)
 - **Mito 01 cerrado el 10 dic 2026: Cierto.** LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %); se mantiene en las 15 variantes. Informe, figuras, resultados y `publicacion.md` en `mitos/01_aportacion_unica/`. Reproducible desde un clon limpio (comprobado el 11 dic; paso manual en el README: `scripts/fase1_datos.py` en inversion-lab).
+- **Mito 02 cerrado el 27 dic 2026: Depende.** En el S&P 500 con dividendos (227 ventanas de 20 años), sin los 10 mejores días la rentabilidad anual cae un 43,8 % (mediana; "Cierto" pedía un 45 %) y el dinero final un 50,1 %. Lo típico es que 6 de esos 10 días caigan a 5 sesiones o menos de uno de los 10 peores; sin unos ni otros, el CAGR mediano apenas cambia (8,6 % → 9,0 %). Validado con J.P. Morgan (*Guide to Retirement* 2026, p. 41): con sus mismas fechas salen sus mismas cifras (8,06 y 3,59 por dólar). Todo en `mitos/02_mejores_dias/`, reproducible desde un clon limpio sin pasos manuales.
 - `inversion-lab` (github.com/MiguelDiezV/inversion-lab, público): añadidos el cargador de Shiller (`load_shiller`) y la serie EONIA/€STR del BCE con su factor acumulado ACT/360 (`get_euro_overnight`, `cash_growth`). 87 tests en verde. Pendiente: fijarlo en el perfil.
-- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, público desde el 11 dic 2026). Pendiente: publicar el post de `publicacion.md` en LinkedIn.
-- Siguiente: **Mito 02** ("Si te pierdes los 10 mejores días…").
+- `cazador-mitos` (github.com/MiguelDiezV/cazador-mitos, público desde el 11 dic 2026).
+- Publicación en LinkedIn de los Mitos 01 y 02: aplazada por decisión de Miguel. Tener `publicacion.md` en el repo cumple la regla 2.
+- Siguiente: **Mito 03** ("Compra en las caídas").
 
 ## Qué reutilizo de inversion-lab
 Backtest núcleo + satélite con validación walk-forward sin mirar al futuro, XIRR, análisis de sensibilidad (28 variantes), fiscalidad, informe mensual. Resultado: el satélite "comprar barato" no se justifica (2014–2026, 100 €/mes: −0,99 pp de XIRR anual con Bitcoin, empate sin Bitcoin; solo gana en el 20 % de las ventanas de 3 años). Módulos en `src/inversion_lab/`: backtest, config, data, experiment, fiscal, fmt, metrics, monthly, report, signals, validate, walkforward.

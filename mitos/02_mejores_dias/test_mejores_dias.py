@@ -11,6 +11,7 @@ from analisis import (
     pegados_por_azar,
     quitar_dias,
     reducciones,
+    resumen_trampa,
     tramo,
     ventanas,
     veredicto,
@@ -212,3 +213,24 @@ def test_pegados_por_azar_coincide_con_simulacion():
     r = rng.normal(0, 0.01, 1_000)
     simulado = np.mean([pegados(rng.permutation(r), 10) for _ in range(4_000)])
     assert pegados_por_azar(1_000, 10) == pytest.approx(simulado, rel=0.06)
+
+
+def test_resumen_trampa():
+    # la segunda ventana pierde dinero: cuenta para los pegados, no para los CAGR
+    precios = pd.Series(1.0, index=pd.bdate_range("2000-01-03", periods=1_001))
+    df = pd.DataFrame({
+        "inicio": precios.index[[0, 0, 0]],
+        "fin": precios.index[[1_000, 1_000, 1_000]],
+        "W_todo": [2.0, 0.9, 3.0],
+        "CAGR_todo": [0.06, -0.01, 0.08],
+        "CAGR_sin": [0.02, -0.05, 0.04],
+        "CAGR_ambos": [0.07, 0.00, 0.09],
+        "pegados": [6, 4, 5],
+    })
+    res = resumen_trampa("X", precios, df)
+    assert (res["ventanas"], res["validas"], res["pegados_mediana"]) == (3, 2, 5)
+    assert res["pegados_azar"] == pytest.approx(pegados_por_azar(1_000, 10))
+    assert res["pct_ventanas_5_o_mas"] == pytest.approx(200 / 3)
+    assert res["med_cagr_todo"] == pytest.approx(0.07)
+    assert res["med_cagr_sin_mejores"] == pytest.approx(0.03)
+    assert res["med_cagr_sin_ambos"] == pytest.approx(0.08)

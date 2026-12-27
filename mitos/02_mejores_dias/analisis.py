@@ -316,6 +316,24 @@ def imprimir_sensibilidad(sens: pd.DataFrame) -> None:
     print(pd.crosstab([sens["lectura"], sens["n"]], sens["tramo"]).to_string())
 
 
+def resumen_trampa(ticker: str, precios: pd.Series, df: pd.DataFrame) -> dict:
+    """Una fila de trampa.csv. Los pegados usan todas las ventanas; los CAGR, solo las válidas
+    (W_todo > 1), igual que `resumen_principal`."""
+    validas = df[df["W_todo"] > 1]
+    sesiones = precios.index.searchsorted(df["fin"]) - precios.index.searchsorted(df["inicio"])
+    return {
+        "serie": ticker,
+        "ventanas": len(df),
+        "validas": len(validas),
+        "pegados_mediana": df["pegados"].median(),
+        "pegados_azar": pegados_por_azar(int(np.median(sesiones)), N_PRINCIPAL),
+        "pct_ventanas_5_o_mas": (df["pegados"] >= 5).mean() * 100,
+        "med_cagr_todo": validas["CAGR_todo"].median(),
+        "med_cagr_sin_mejores": validas["CAGR_sin"].median(),
+        "med_cagr_sin_ambos": validas["CAGR_ambos"].median(),
+    }
+
+
 def imprimir_trampa(ticker: str, precios: pd.Series, df: pd.DataFrame) -> None:
     validas = df[df["W_todo"] > 1]
     print(f"\n=== Trampa: {ticker}, {ANOS_PRINCIPAL} años, n = {N_PRINCIPAL} ===")
@@ -469,6 +487,8 @@ def main() -> None:
     sens = sensibilidad(series)
     sens.to_csv(RESULTADOS / "sensibilidad.csv", index=False, float_format="%.10g")
     imprimir_sensibilidad(sens)
+    trampa = pd.DataFrame([resumen_trampa(t, series[t], df) for t, df in principal.items()])
+    trampa.to_csv(RESULTADOS / "trampa.csv", index=False, float_format="%.10g")
     for ticker, df in principal.items():
         imprimir_trampa(ticker, series[ticker], df)
     imprimir_diagnosticos(principal)
