@@ -1,0 +1,5 @@
+mercado,desde,primer_inicio,ultimo_inicio,n_ventanas,n_empates,pct_gana,mediana,pct_protege,mediana_mejora,mediana_fuera,mediana_operaciones_ano,zona,protege,caso_si_fuera_la_unica
+Japón,1990-07-02,1991-09-02,2016-10-03,302,0,0.354305,-0.282670,0.314570,-0.051129,0.424300,12.300000,pierde,False,Mito
+Europa,1990-07-02,1991-09-02,2016-10-03,302,0,0.658940,0.063331,0.728477,0.096088,0.313470,6.100000,gana,True,Cierto
+Asia-Pacífico sin Japón,1990-07-02,1991-09-02,2016-10-03,302,0,0.645695,0.112716,0.907285,0.146170,0.336784,5.500000,gana,True,Cierto
+"EE. UU. (mismos inicios, para comparar)",1926-07-01,1991-09-03,2016-10-03,302,0,0.271523,-0.172297,0.953642,0.153688,0.251637,6.300000,pierde,True,Depende

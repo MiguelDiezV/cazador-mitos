@@ -1,0 +1,5 @@
+papel,media,tramo,n_ventanas,n_empates,pct_gana,mediana,pct_protege,mediana_mejora,mediana_fuera,mediana_operaciones_ano,zona,protege
+elegida con el pasado,160,antes (fin < corte),458,0,0.556769,0.034580,0.882096,0.087834,0.278693,5.900000,intermedia,True
+elegida con el pasado,160,después (inicio >= corte),490,0,0.089796,-0.196855,0.734694,0.054123,0.246879,7.900000,pierde,True
+media de 200,200,antes (fin < corte),458,0,0.432314,-0.022459,0.877729,0.074670,0.271005,5.100000,intermedia,True
+media de 200,200,después (inicio >= corte),490,0,0.167347,-0.199437,0.681633,0.084727,0.228046,5.800000,pierde,True

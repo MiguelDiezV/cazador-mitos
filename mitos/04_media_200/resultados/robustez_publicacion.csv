@@ -1,0 +1,5 @@
+serie,grupo,n_ventanas,n_empates,pct_gana,mediana,pct_protege,mediana_mejora,mediana_fuera,mediana_operaciones_ano,zona,protege
+EE. UU.,terminan antes de 2007,833,0,0.381753,-0.068248,0.740696,0.071288,0.259596,5.100000,pierde,True
+EE. UU.,empiezan desde 2007,118,0,0.000000,-0.257595,0.881356,0.059793,0.183227,5.900000,pierde,True
+World,terminan antes de 2007,0,0,,,,,,,sin datos,False
+World,empiezan desde 2007,120,0,0.133333,-0.381859,0.491667,-0.008047,0.204140,8.300000,pierde,False

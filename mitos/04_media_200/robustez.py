@@ -297,6 +297,13 @@ def main(reps_placebo: int = 2000, reps_bootstrap: int = 1000, escribir: bool = 
         r = resumen_corto(analizar(p, g, posicion(p, MEDIA), v=v))
         filas.append({"mercado": nombre, "desde": p.index[0].date(), "primer_inicio": v["inicio"].iloc[0].date(),
                       "ultimo_inicio": v["inicio"].iloc[-1].date(), **r, "caso_si_fuera_la_unica": caso_solo(r)})
+    p, g = series["EE. UU."]
+    df = analizar(p, g, posicion(p, MEDIA))
+    mismos = df[(df["inicio"] >= v["inicio"].iloc[0]) & (df["inicio"] <= v["inicio"].iloc[-1])]
+    r = resumen_corto(mismos)
+    filas.append({"mercado": "EE. UU. (mismos inicios, para comparar)", "desde": p.index[0].date(),
+                  "primer_inicio": mismos["inicio"].iloc[0].date(), "ultimo_inicio": mismos["inicio"].iloc[-1].date(),
+                  **r, "caso_si_fuera_la_unica": caso_solo(r)})
     c = pd.DataFrame(filas)
     _guardar(c, "regiones", escribir)
     print(_fmt(c), "\n")
