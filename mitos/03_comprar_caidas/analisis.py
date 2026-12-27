@@ -31,6 +31,8 @@ Datos (aclaración del 27 dic 2026, tras validarlos y antes de calcular resultad
 Uso (desde la raíz del repo): python mitos/03_comprar_caidas/analisis.py
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -231,3 +233,106 @@ def veredicto(res_eeuu: dict, res_world: dict) -> str:
     if mito(res_eeuu) and mito(res_world):
         return "Mito"
     return "Depende"
+
+
+# --- Diagnósticos (se informan, no deciden) ------------------------------------------
+
+def compras(precios: pd.Series, efectivo: pd.Series | None, senal: pd.Series,
+            fechas: pd.DatetimeIndex, fin: pd.Timestamp) -> pd.DataFrame:
+    """Compras de la estrategia Caídas en una ventana, de mayor a menor importe.
+
+    importe: efectivo invertido ese día en unidades de aportación (Σ G_s / G_t de las aportaciones
+    que se invierten en s); aportaciones: cuántas; espera_media: meses desde que se aportaron.
+    Las aportaciones que llegan a fin sin invertir no aparecen.
+    """
+    idx = precios.index
+    g = np.ones(len(idx)) if efectivo is None else efectivo.to_numpy(dtype=float)
+    t = idx.get_indexer(pd.DatetimeIndex(fechas))
+    f = idx.get_loc(pd.Timestamp(fin))
+    con_senal = np.append(np.flatnonzero(senal.to_numpy(dtype=bool)), f)
+    s = np.minimum(con_senal[np.searchsorted(con_senal[:-1], t)], f)
+    inv = s < f
+    df = pd.DataFrame({"fecha": idx[s[inv]], "importe": g[s[inv]] / g[t[inv]],
+                       "espera": (idx[s[inv]] - idx[t[inv]]).days / DIAS_MES})
+    out = df.groupby("fecha").agg(importe=("importe", "sum"), aportaciones=("importe", "size"),
+                                  espera_media=("espera", "mean"))
+    return out.sort_values("importe", ascending=False)
+
+
+def por_decada(df: pd.DataFrame) -> pd.DataFrame:
+    """Por década de inicio: ventanas, empates y, sin empates, % en que gana Caídas y mediana."""
+    filas = []
+    for dec, g in df.groupby((df["inicio"].dt.year // 10) * 10):
+        sin = g.loc[g["exceso"] != 0, "exceso"]
+        filas.append({"decada": f"{dec}s", "ventanas": len(g), "empates": int((g["exceso"] == 0).sum()),
+                      "pct_gana": (sin > 0).mean() if len(sin) else np.nan,
+                      "mediana": sin.median() if len(sin) else np.nan})
+    return pd.DataFrame(filas).set_index("decada")
+
+
+# --- Caso principal -------------------------------------------------------------------
+
+UMBRAL = 0.10
+ANOS = 10
+CARPETA = Path(__file__).parent
+RESULTADOS = CARPETA / "resultados"
+
+
+def _imprimir_resumen(nombre: str, res: dict, df: pd.DataFrame) -> None:
+    print(f"## {nombre}")
+    print(f"Ventanas: {res['n_ventanas']}  Empates: {res['n_empates']}  "
+          f"Sin empates: {res['n_ventanas'] - res['n_empates']}")
+    print(f"Caídas gana en: {res['pct_gana']:.1%}  Mediana del exceso: {res['mediana']:+.2%}")
+    print(f"p5: {res['p5']:+.2%}  p95: {res['p95']:+.2%}")
+    print(f"Mejor: {res['mejor']:+.2%} (inicio {res['fecha_mejor']:%Y-%m})  "
+          f"Peor: {res['peor']:+.2%} (inicio {res['fecha_peor']:%Y-%m})")
+    print(f"Mediana de espera_media: {df['espera_media'].median():.1f} meses  "
+          f"Mediana de pct_sin_invertir: {df['pct_sin_invertir'].median():.1%}")
+    print()
+
+
+def _imprimir_extremos(nombre: str, precios, efectivo, senal, df: pd.DataFrame) -> None:
+    print(f"### {nombre}: mejor y peor ventana")
+    v = dict((fechas[0], (fechas, fin)) for fechas, fin in ventanas(precios, ANOS))
+    sin = df[df["exceso"] != 0]
+    for etiqueta, i in (("Mejor", sin["exceso"].idxmax()), ("Peor", sin["exceso"].idxmin())):
+        fila = df.loc[i]
+        fechas, fin = v[fila["inicio"]]
+        c = compras(precios, efectivo, senal, fechas, fin)
+        print(f"{etiqueta}: {fila['inicio']:%Y-%m-%d} -> {fila['fin']:%Y-%m-%d}  exceso {fila['exceso']:+.2%}  "
+              f"espera media {fila['espera_media']:.1f} meses  sin invertir {fila['pct_sin_invertir']:.1%}  "
+              f"días de compra {len(c)}")
+        for fecha, compra in c.head(3).iterrows():
+            print(f"    {fecha:%Y-%m-%d}: {compra['importe']:.1f} aportaciones de valor "
+                  f"({int(compra['aportaciones'])} aportaciones, espera media {compra['espera_media']:.1f} meses)")
+    print()
+
+
+def main() -> None:
+    RESULTADOS.mkdir(exist_ok=True)
+    series = {"EE. UU.": ("eeuu", *cargar_eeuu()), "World": ("world", *cargar_world())}
+    resultados = {}
+    for nombre, (clave, precios, efectivo) in series.items():
+        df = analizar_ventanas(precios, efectivo, UMBRAL, ANOS)
+        df.to_csv(RESULTADOS / f"principal_{clave}.csv", index=False, float_format="%.6f")
+        resultados[nombre] = (df, resumen(df))
+
+    print(f"# Caso principal: caída >= {UMBRAL:.0%}, ventanas de {ANOS} años, efectivo remunerado\n")
+    for nombre, (df, res) in resultados.items():
+        _imprimir_resumen(nombre, res, df)
+
+    print("# Diagnósticos (se informan, no deciden)\n")
+    for nombre, (clave, precios, efectivo) in series.items():
+        senal = senal_caida(precios, UMBRAL)
+        print(f"{nombre}: sesiones con señal {senal.mean():.1%} ({int(senal.sum())} de {len(senal)})")
+        _imprimir_extremos(nombre, precios, efectivo, senal, resultados[nombre][0])
+
+    print("### EE. UU. por década de inicio")
+    tabla = por_decada(resultados["EE. UU."][0])
+    print(tabla.to_string(formatters={"pct_gana": "{:.0%}".format, "mediana": "{:+.2%}".format}))
+    print()
+    print(f"Veredicto según la regla: {veredicto(resultados['EE. UU.'][1], resultados['World'][1])}")
+
+
+if __name__ == "__main__":
+    main()

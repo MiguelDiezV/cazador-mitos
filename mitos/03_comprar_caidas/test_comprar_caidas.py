@@ -5,8 +5,10 @@ import pytest
 from analisis import (
     DIAS_MES,
     analizar_ventanas,
+    compras,
     cortar,
     indice_efectivo,
+    por_decada,
     resumen,
     senal_caida,
     simular,
@@ -326,3 +328,76 @@ def test_cortar_hasta_la_fecha_y_error_si_no_llega():
     assert cortar(s, "2026-10-30", "x").index[-1] == pd.Timestamp("2026-10-30")
     with pytest.raises(ValueError, match="acaban el 2026-11-03"):
         cortar(s, "2026-12-09", "x")
+
+
+# --- Diagnósticos: compras y por_decada ------------------------------------------------
+
+def test_compras_ejemplo_a_mano():
+    c = compras(P_8, None, senal_caida(P_8, 0.10), APORTES_8, FIN_8)
+    assert list(c.index) == [FECHAS_8[4]]
+    assert c["importe"].iloc[0] == pytest.approx(3)
+    assert c["aportaciones"].iloc[0] == 3
+    assert c["espera_media"].iloc[0] == pytest.approx(2 / DIAS_MES)
+
+
+def test_compras_con_efectivo_remunerado():
+    g = pd.Series(1.01 ** np.arange(8), index=FECHAS_8)
+    c = compras(P_8, g, senal_caida(P_8, 0.10), APORTES_8, FIN_8)
+    assert c["importe"].iloc[0] == pytest.approx(1.01**4 + 1.01**2 + 1)
+
+
+@pytest.mark.parametrize("semilla, umbral", [(1, 0.05), (3, 0.20), (2, 0.10)])
+def test_compras_cuadran_con_simular(semilla, umbral):
+    # Lo comprado, valorado en fin, más lo que sigue en efectivo, es W_caídas.
+    p, g, senal, fechas, fin = _caso_contraste(semilla, umbral)
+    c = compras(p, g, senal, fechas, fin)
+    r = simular(p, g, senal, fechas, fin)
+    invertido = (c["importe"] * p[fin] / p[c.index]).sum()
+    sin_invertir = round(r["pct_sin_invertir"] * len(fechas))
+    pendientes = fechas[len(fechas) - sin_invertir:]
+    en_caja = sum(g[fin] / g[t] for t in pendientes)
+    assert invertido + en_caja == pytest.approx(r["w_caidas"], rel=1e-12)
+    assert c["aportaciones"].sum() + sin_invertir == len(fechas)
+    assert c["importe"].is_monotonic_decreasing
+
+
+def test_por_decada():
+    df = pd.DataFrame({"inicio": pd.to_datetime(["1968-01-01", "1969-01-01", "1969-02-01", "1971-01-01"]),
+                       "exceso": [0.02, -0.01, 0.0, -0.03]})
+    t = por_decada(df)
+    assert list(t.index) == ["1960s", "1970s"]
+    assert t.loc["1960s", "ventanas"] == 3 and t.loc["1960s", "empates"] == 1
+    assert t.loc["1960s", "pct_gana"] == pytest.approx(0.5)
+    assert t.loc["1960s", "mediana"] == pytest.approx(0.005)
+    assert t.loc["1970s", "pct_gana"] == 0 and t.loc["1970s", "mediana"] == pytest.approx(-0.03)
+
+
+# --- Datos reales (solo si están en la caché local de inversion-lab; sin red) -----------
+
+def _hay_cache():
+    from inversion_lab.data import PROCESSED_DIR, RAW_DIR
+    return all(f.exists() for f in (RAW_DIR / "french_factors_daily.zip", RAW_DIR / "french_factors_monthly.zip",
+                                    RAW_DIR / "eur_overnight.csv", PROCESSED_DIR / "precios_eur.csv"))
+
+
+@pytest.fixture(scope="module")
+def series_reales():
+    if not _hay_cache():
+        pytest.skip("sin datos en la caché de inversion-lab")
+    from analisis import cargar_eeuu, cargar_world
+    return {"eeuu": cargar_eeuu(), "world": cargar_world()}
+
+
+@pytest.mark.parametrize("clave", ["eeuu", "world"])
+def test_ventanas_reales_primera_mejor_peor_coinciden_con_bucle(series_reales, clave):
+    p, g = series_reales[clave]
+    df = analizar_ventanas(p, g, 0.10, 10)
+    senal = senal_caida(p, 0.10)
+    v = {f[0]: (f, fin) for f, fin in ventanas(p, 10)}
+    sin = df[df["exceso"] != 0]
+    for i in (df.index[0], sin["exceso"].idxmax(), sin["exceso"].idxmin()):
+        fechas, fin = v[df.loc[i, "inicio"]]
+        esperado = _bucle(p, g, senal, fechas, fin)
+        r = simular(p, g, senal, fechas, fin)
+        for clave_r, valor in esperado.items():
+            assert r[clave_r] == pytest.approx(valor, rel=1e-12, abs=1e-12), (clave, i, clave_r)
