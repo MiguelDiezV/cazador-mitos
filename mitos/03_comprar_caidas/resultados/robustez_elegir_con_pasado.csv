@@ -1,0 +1,5 @@
+regla,umbral,tramo,n_ventanas,n_empates,pct_gana,mediana,media,p5,p95,zona
+elegido con el pasado,0.010000,acaban antes de 1976,474,64,0.209756,-0.000587,-0.000894,-0.002263,0.000121,mito
+elegido con el pasado,0.010000,empiezan desde 1976,490,0,0.491837,-0.000096,-0.000095,-0.001460,0.001458,intermedia
+10 % fijo,0.100000,acaban antes de 1976,474,57,0.119904,-0.016824,-0.024747,-0.069536,0.016249,mito
+10 % fijo,0.100000,empiezan desde 1976,490,0,0.212245,-0.037379,-0.076274,-0.329427,0.013494,mito
