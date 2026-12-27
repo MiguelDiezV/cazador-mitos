@@ -10,6 +10,7 @@ Reutiliza el motor de [inversion-lab](https://github.com/MiguelDiezV/inversion-l
 |---|---|---|---|
 | 01 | ["Mejor meter todo de golpe que aportar cada mes"](mitos/01_aportacion_unica/informe.md) | **Cierto** | LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %) |
 | 02 | ["Si te pierdes los 10 mejores días, pierdes la mitad de la rentabilidad"](mitos/02_mejores_dias/informe.md) | **Depende** | Sin los 10 mejores días, la rentabilidad anual del S&P 500 a 20 años cae un 43,8 % (mediana; "Cierto" pedía un 45 %). Sin los 10 mejores ni los 10 peores, apenas cambia |
+| 03 | ["Compra en las caídas"](mitos/03_comprar_caidas/informe.md) | **Mito** | Esperar a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. y en el 15,2 % en MSCI World (mediana −1,7 % y −2,9 % de dinero final). En Japón desde 1990, en cambio, gana (exploratorio) |
 
 ## Instalación
 
@@ -52,6 +53,20 @@ python mitos/02_mejores_dias/revisar_datos.py   # revisión de datos y comparaci
 Los datos se cortan en el 10 dic 2026 (`FECHA_FIN`), así que las ventanas son las mismas se ejecute cuando se ejecute.
 
 Comprobado el 27 dic 2026: con un clon limpio de este repo y la caché de datos de inversion-lab, los CSV y las figuras salen idénticos. Con una descarga nueva de Yahoo, la mediana principal sigue en el 43,8 %.
+
+### Mito 03
+
+Necesita inversion-lab con `load_french_daily(region=...)`: rama `french-internacional` mientras no esté en `main`.
+El mismo paso manual que el Mito 01 para MSCI World (`python scripts/fase1_datos.py` en inversion-lab). Lo demás se descarga solo la primera vez y queda en `inversion-lab/data/raw/`: los ficheros de Kenneth French (EE. UU., Japón, Europa y Asia-Pacífico sin Japón, diario y mensual), EONIA/€STR del BCE y `^GSPC` de Yahoo (solo para el análisis G).
+
+```bash
+python mitos/03_comprar_caidas/revisar_datos.py   # revisión de datos (segundos)
+python mitos/03_comprar_caidas/analisis.py        # caso principal, sensibilidad y diagnósticos (≈ 25 s)
+python mitos/03_comprar_caidas/robustez.py        # exploratorios A–I (≈ 50 s; --rapido para una prueba sin escribir)
+python mitos/03_comprar_caidas/figuras.py         # figuras/ (≈ 15 s)
+```
+
+`analisis.py` se para con un error si el caso principal no coincide con el ya publicado en `resultados/`. Los datos se cortan en el 30 oct 2026 (French) y el 9 dic 2026 (World), y el placebo y el bootstrap usan una semilla fija.
 
 ## Estructura
 
