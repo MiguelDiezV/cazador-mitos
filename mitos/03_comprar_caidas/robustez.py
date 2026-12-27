@@ -26,6 +26,9 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
+from inversion_lab.resampling import percentile_leq as percentil
+from inversion_lab.resampling import stationary_bootstrap_indices as indices_bootstrap
+
 from analisis import (
     DIAS_MES,
     FECHA_FIN_EEUU,
@@ -150,30 +153,7 @@ def placebo(precios: pd.Series, efectivo: pd.Series, reps: int, rng: np.random.G
     return real, pd.DataFrame(filas)
 
 
-def percentil(valor: float, distribucion: np.ndarray) -> float:
-    """% de la distribución con un valor menor o igual que `valor` (no es un p-valor)."""
-    d = np.asarray(distribucion, dtype=float)
-    d = d[~np.isnan(d)]
-    return float(np.mean(d <= valor))
-
-
 # --- B. Bootstrap estacionario -------------------------------------------------------------
-
-def indices_bootstrap(n_origen: int, n: int, bloque_medio: float, rng: np.random.Generator) -> np.ndarray:
-    """Índices de un bootstrap estacionario (Politis y Romano, 1994), circular.
-
-    Cada posición empieza un bloque nuevo con probabilidad 1 / bloque_medio (la primera siempre),
-    en un punto al azar; si no, sigue con la sesión siguiente del bloque. Los bloques tienen
-    longitud geométrica de media `bloque_medio`.
-    """
-    nuevo = rng.random(n) < 1 / bloque_medio
-    nuevo[0] = True
-    bloque = np.cumsum(nuevo) - 1
-    inicio_bloque = np.flatnonzero(nuevo)
-    desplazamiento = np.arange(n) - inicio_bloque[bloque]
-    origen = rng.integers(0, n_origen, size=len(inicio_bloque))
-    return (origen[bloque] + desplazamiento) % n_origen
-
 
 def bootstrap(precios: pd.Series, efectivo: pd.Series, reps: int, bloque_medio: float,
               rng: np.random.Generator, umbral: float = UMBRAL, anos: int = ANOS) -> pd.DataFrame:
