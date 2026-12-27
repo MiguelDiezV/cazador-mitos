@@ -1,0 +1,8 @@
+version,ventanas,n_ventanas,n_empates,pct_gana,mediana,pct_protege,mediana_mejora,dinero,protege,primer_inicio,ultimo_inicio
+antes,feb 2011 - dic 2016,71,0,0.000000,-0.519026,0.366197,-0.024937,pierde,False,2011-02-01,2016-12-01
+antes,todas,170,0,0.388235,-0.335335,0.641176,0.072975,pierde,True,2002-11-01,2016-12-01
+fred,feb 2011 - dic 2016,71,0,0.000000,-0.515627,0.394366,-0.007000,pierde,False,2011-02-01,2016-12-01
+fred,todas,170,0,0.376471,-0.364357,0.652941,0.043118,pierde,True,2002-11-01,2016-12-01
+yahoo_desplazado,feb 2011 - dic 2016,71,0,0.000000,-0.484653,0.957746,0.014588,pierde,True,2011-02-01,2016-12-01
+yahoo_desplazado,todas,170,0,0.376471,-0.361836,0.888235,0.052348,pierde,True,2002-11-01,2016-12-01
+eunl,feb 2011 - dic 2016,71,0,0.000000,-0.518738,1.000000,0.018093,pierde,True,2011-02-01,2016-12-01
