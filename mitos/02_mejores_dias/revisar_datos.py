@@ -1,12 +1,13 @@
 """Revisión de las series diarias del Mito 02 antes de calcular nada.
 
 Uso (desde la raíz del repo): python mitos/02_mejores_dias/revisar_datos.py
-No calcula reducciones ni veredicto: solo comprueba que los datos son razonables.
+Comprueba que los datos son razonables y que el cálculo de "sin los 10 mejores días" reproduce las
+cifras publicadas por J.P. Morgan. No calcula el veredicto.
 """
 
 import pandas as pd
 
-from analisis import cargar
+from analisis import analizar_ventanas, cargar, emparejar, quitar_dias
 
 TICKERS = ["^SP500TR", "^GSPC", "EUNL.DE"]
 HUECO_DIAS = 5
@@ -20,6 +21,11 @@ REFERENCIAS_GSPC = {
     "2008-10-13": 0.116,
     "2020-03-16": -0.120,
 }
+
+# J.P. Morgan, Guide to Retirement 2026, p. 41: 10.000 $ en el S&P 500 Total Return del 2 ene 2006 al
+# 31 dic 2025. El 2 de enero fue festivo: el precio de partida es el cierre del 30 dic 2005.
+JPM_DESDE, JPM_HASTA = "2005-12-30", "2025-12-31"
+JPM_W_TODO, JPM_W_SIN10 = 8.0619, 3.5866
 
 
 def _pct(x: float) -> str:
@@ -72,6 +78,27 @@ def revisar(ticker: str) -> pd.Series:
     return r
 
 
+def validar_jpm() -> None:
+    p = cargar("^SP500TR")
+    print(f"\n{'=' * 70}\nValidación externa: J.P. Morgan, Guide to Retirement 2026, p. 41\n{'=' * 70}")
+    print(f"  {'J.P. Morgan':<42} W_todo {JPM_W_TODO:.4f}   W_sin10 {JPM_W_SIN10:.4f}")
+
+    def fila(nombre: str, w_todo: float, w_sin: float) -> None:
+        print(f"  {nombre:<42} W_todo {w_todo:.4f} ({_pct(w_todo / JPM_W_TODO - 1)})   "
+              f"W_sin10 {w_sin:.4f} ({_pct(w_sin / JPM_W_SIN10 - 1)})")
+
+    v = analizar_ventanas(p, 20, 10)
+    v = v[v["inicio"].dt.to_period("M") == "2006-01"].iloc[0]
+    fila(f"ventana del mito ({v['inicio'].date()} – {v['fin'].date()})", v["W_todo"], v["W_sin"])
+
+    mismas = p[JPM_DESDE:JPM_HASTA]
+    r = mismas.pct_change().dropna().to_numpy()
+    fila(f"mismas fechas ({JPM_DESDE} – {JPM_HASTA})", mismas.iloc[-1] / mismas.iloc[0], quitar_dias(r, 10))
+    pares = emparejar(mismas, 10)
+    cerca = ((pares["peor"] - pares["mejor"]).dt.days.abs() <= 14).sum()
+    print(f"  Mejores días a <= 14 días naturales de uno de los 10 peores: {cerca} de 10 (J.P. Morgan: 6)")
+
+
 def main() -> None:
     rentabilidades = {t: revisar(t) for t in TICKERS}
 
@@ -84,6 +111,8 @@ def main() -> None:
             print(f"  {fecha}: referencia {_pct(ref)}   NO HAY SESIÓN en la serie")
         else:
             print(f"  {fecha}: referencia {_pct(ref)}   serie {_pct(obtenido)}   diferencia {(obtenido - ref) * 100:+.2f} pp")
+
+    validar_jpm()
 
 
 if __name__ == "__main__":

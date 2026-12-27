@@ -125,6 +125,17 @@ def pegados(r: np.ndarray, n: int, k: int = 5) -> int:
     return int((distancia <= k).sum())
 
 
+def pegados_por_azar(sesiones: int, n: int, k: int = 5) -> float:
+    """Valor esperado de `pegados` si los n peores días cayeran al azar entre las demás sesiones.
+
+    Cada mejor día tiene 2k sesiones vecinas (se ignoran los bordes). La probabilidad de que
+    ninguno de los n peores sea vecino es hipergeométrica: Π_j (N−1−2k−j) / (N−1−j).
+    """
+    j = np.arange(n)
+    p_ninguno = np.prod((sesiones - 1 - 2 * k - j) / (sesiones - 1 - j))
+    return float(n * (1 - p_ninguno))
+
+
 def emparejar(precios: pd.Series, n: int, k: int = 5) -> pd.DataFrame:
     """Los n mejores días de la serie, cada uno con el más cercano de los n peores.
 
@@ -310,11 +321,18 @@ def imprimir_trampa(ticker: str, precios: pd.Series, df: pd.DataFrame) -> None:
     print(f"\n=== Trampa: {ticker}, {ANOS_PRINCIPAL} años, n = {N_PRINCIPAL} ===")
     print(f"  Pegados por ventana: mediana {df['pegados'].median():.0f} de {N_PRINCIPAL}; "
           f"ventanas con >= 5: {(df['pegados'] >= 5).mean():.1%} de {len(df)}")
+    sesiones = precios.index.searchsorted(df["fin"]) - precios.index.searchsorted(df["inicio"])
+    print(f"    por azar: {pegados_por_azar(int(np.median(sesiones)), N_PRINCIPAL):.2f} de {N_PRINCIPAL} "
+          f"(mediana de {np.median(sesiones):.0f} sesiones por ventana)")
     print(f"  Mediana de R_cagr sin mejores NI peores: {validas['R_cagr_ambos'].median():.1%} "
           f"({len(validas)} válidas; solo sin mejores: {validas['R_cagr'].median():.1%})")
+    dif = (validas["CAGR_ambos"] - validas["CAGR_todo"]) * 100
+    print(f"    CAGR sin ambos − CAGR siempre dentro: >= 0 en {(dif >= 0).mean():.1%} de las válidas; "
+          f"mín {dif.min():+.2f} pp, mediana {dif.median():+.2f} pp, máx {dif.max():+.2f} pp")
     pares = emparejar(precios, N_PRINCIPAL)
     print(f"  Serie completa ({_fecha(precios.index[0])} … {_fecha(precios.index[-1])}): "
-          f"{pares['pegado'].sum()} de {N_PRINCIPAL} mejores días a <= 5 sesiones de uno de los {N_PRINCIPAL} peores")
+          f"{pares['pegado'].sum()} de {N_PRINCIPAL} mejores días a <= 5 sesiones de uno de los {N_PRINCIPAL} peores "
+          f"(por azar: {pegados_por_azar(len(precios) - 1, N_PRINCIPAL):.2f})")
     for f in pares.itertuples():
         print(f"    {_fecha(f.mejor)} {f.r_mejor:+7.2%}   peor más cercano {_fecha(f.peor)} {f.r_peor:+7.2%}   "
               f"{f.sesiones:+6d} sesiones{'   PEGADO' if f.pegado else ''}")

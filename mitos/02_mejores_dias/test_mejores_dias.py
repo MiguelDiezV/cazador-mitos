@@ -8,6 +8,7 @@ from analisis import (
     cagr_shiller,
     emparejar,
     pegados,
+    pegados_por_azar,
     quitar_dias,
     reducciones,
     tramo,
@@ -203,3 +204,11 @@ def test_cagr_shiller():
     res = cagr_shiller(serie, "2000-01", "2001-01", 2)
     assert len(res) == 13
     assert res.to_numpy() == pytest.approx(0.10)
+
+
+def test_pegados_por_azar_coincide_con_simulacion():
+    # se baraja el orden de los días: los mejores y los peores caen al azar
+    rng = np.random.default_rng(1)
+    r = rng.normal(0, 0.01, 1_000)
+    simulado = np.mean([pegados(rng.permutation(r), 10) for _ in range(4_000)])
+    assert pegados_por_azar(1_000, 10) == pytest.approx(simulado, rel=0.06)
