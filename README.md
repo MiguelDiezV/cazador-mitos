@@ -11,6 +11,7 @@ Reutiliza el motor de [inversion-lab](https://github.com/MiguelDiezV/inversion-l
 | 01 | ["Mejor meter todo de golpe que aportar cada mes"](mitos/01_aportacion_unica/informe.md) | **Cierto** | LS gana en el 74 % de las ventanas de MSCI World y en el 72 % de las de Shiller (mediana +5,2 %) |
 | 02 | ["Si te pierdes los 10 mejores días, pierdes la mitad de la rentabilidad"](mitos/02_mejores_dias/informe.md) | **Depende** | Sin los 10 mejores días, la rentabilidad anual del S&P 500 a 20 años cae un 43,8 % (mediana; "Cierto" pedía un 45 %). Sin los 10 mejores ni los 10 peores, apenas cambia |
 | 03 | ["Compra en las caídas"](mitos/03_comprar_caidas/informe.md) | **Mito** | Esperar a una caída del 10 % gana a aportar cada mes en el 26,7 % de las ventanas de 10 años en EE. UU. y en el 15,2 % en MSCI World (mediana −1,7 % y −2,9 % de dinero final). En Japón desde 1990, en cambio, gana (exploratorio) |
+| 04 | ["Sal del mercado bajo la media de 200 sesiones"](mitos/04_media_200/informe.md) | **Depende** | Protege, pero cuesta dinero. En ventanas de 10 años, la caída máxima típica baja del 34 % al 20 % en EE. UU., pero Media200 acaba con más dinero que quedarse solo en el 33 % de ellas (World: 39 %), con una mediana de −11 % (World: −34 %) |
 
 ## Instalación
 
@@ -67,6 +68,18 @@ python mitos/03_comprar_caidas/figuras.py         # figuras/ (≈ 15 s)
 ```
 
 `analisis.py` se para con un error si el caso principal no coincide con el ya publicado en `resultados/`. Los datos se cortan en el 30 oct 2026 (French) y el 9 dic 2026 (World), y el placebo y el bootstrap usan una semilla fija.
+
+### Mito 04
+
+Necesita inversion-lab en la rama `mito-04-motor` (utilidades comunes de los mitos y bootstrap; sale de `french-internacional`) mientras no esté en `main`. En la rama `mito-04` el Mito 03 también importa esas utilidades del motor. El mismo paso manual que el Mito 01 para MSCI World. Lo demás está en la caché de `inversion-lab/data/raw/` o se descarga solo: French (EE. UU. y las tres regiones del análisis C), EONIA/€STR y `^GSPC` de Yahoo (solo para una variante de la sensibilidad).
+
+```bash
+python mitos/04_media_200/analisis.py    # caso principal, 28 variantes y lo que se informa (≈ 20 s)
+python mitos/04_media_200/robustez.py    # exploratorios A–H (≈ 20 min: 4.000 placebos y 4.000 historias de bootstrap)
+python mitos/04_media_200/figuras.py     # figuras/ (≈ 5 s)
+```
+
+`analisis.py` se para con un error si el caso principal no coincide con el ya publicado en `resultados/`. Los datos se cortan en las mismas fechas que el Mito 03, y el placebo y el bootstrap usan una semilla fija.
 
 ## Estructura
 
