@@ -367,3 +367,86 @@ def series_reales():
 def test_todas_las_ventanas_reales_coinciden_con_bucle(series_reales, clave):
     p, g = series_reales[clave]
     assert _contraste(p, g, posicion(p, 200), ventanas(p, 10), 0.001) < 1e-10
+
+
+# --- Sensibilidad y "se informa" ------------------------------------------------------------------
+
+def test_variantes_son_28_e_incluyen_el_caso_principal():
+    from analisis import variantes
+    v = variantes()
+    assert len(v) == 28 and sum(x["bloque"] == 1 for x in v) == 18
+    assert sum(x["serie"] == "eeuu" and x["bloque"] == 1 for x in v) == 12
+    principal = [x for x in v if x["bloque"] == 1 and x["serie"] in ("eeuu", "world") and x["media"] == 200
+                 and x["revision"] == "diaria" and x["anos"] == 10]
+    assert len(principal) == 2
+
+
+def test_ventanas_gspc_exige_300_cierres_de_la_otra_serie():
+    from analisis import ventanas_gspc
+    p = pd.Series(1.0, index=pd.bdate_range("2000-01-03", "2004-12-31"))
+    otra = pd.Series(1.0, index=pd.bdate_range("2000-06-01", "2004-12-31"))
+    v, vg = ventanas(p, 2), ventanas_gspc(p, otra, 2)
+    assert len(vg) < len(v)
+    assert (otra.index.searchsorted(vg["inicio"]) >= 300).all()
+    assert otra.index.searchsorted(v["inicio"].iloc[len(v) - len(vg) - 1]) < 300
+
+
+def test_impuestos_por_ventana_cero_si_siempre_dentro():
+    from analisis import analizar_impuestos
+    p, g = _aleatorios(1500, 8)
+    v = ventanas(p, 2)
+    ex = analizar_impuestos(p, g, np.ones(1500), v, TRAMOS)
+    assert (ex == 0).all() and len(ex) == len(v)
+
+
+def test_caminos_completos_coinciden_con_simular():
+    from analisis import caminos_completos
+    p, g = _aleatorios(1500, 9)
+    pos = posicion(p, 100)
+    cam = caminos_completos(p, g, pos, 300)
+    r = simular(p.to_numpy(), g.to_numpy(), pos, 300, 1499)
+    assert cam["media200"].iloc[-1] == pytest.approx(r["w_media"], rel=1e-12)
+    assert cam["quedarse"].iloc[-1] == pytest.approx(r["w_quedarse"], rel=1e-12)
+    assert cam["mezcla"].iloc[-1] == pytest.approx(r["w_mezcla"], rel=1e-12)
+
+
+def test_estadisticas_a_mano():
+    from analisis import estadisticas
+    idx = pd.to_datetime(["2000-01-01", "2000-07-01", "2001-01-01"])  # 366 días
+    cam = pd.DataFrame({"quedarse": [1.0, 0.5, 1.2], "media200": [1.0, 1.1, 1.21],
+                        "mezcla": [1.0, 1.0, 1.0], "efectivo": [1.0, 1.0, 1.0]}, index=idx)
+    e = estadisticas(cam)
+    anos = 366 / 365.25
+    assert e.loc["quedarse", "cagr"] == pytest.approx(1.2 ** (1 / anos) - 1)
+    assert e.loc["quedarse", "caida_maxima"] == pytest.approx(0.5)
+    assert e.loc["media200", "caida_maxima"] == 0
+    r = np.array([-0.5, 1.4])
+    assert e.loc["quedarse", "volatilidad"] == pytest.approx(r.std(ddof=1) * np.sqrt(2 / anos))
+    assert e.loc["quedarse", "sharpe"] == pytest.approx(r.mean() / r.std(ddof=1) * np.sqrt(2 / anos))
+
+
+def test_salidas_a_mano():
+    from analisis import salidas
+    pos = posicion(P_10, 3)  # vende al cierre de 6 (8) y vuelve al de 8 (13)
+    r = salidas(P_10, G_10, pos, 3, coste=0.01)
+    assert (r["salidas"], r["con_reentrada"], r["pct_mas_barato"]) == (1, 1, 0.0)
+    assert r["mediana_ventaja"] == pytest.approx(0.99 ** 2 * 1.01 ** 2 / (13 / 8) - 1)
+    # Si la entrada fuese a 7,5: más barato.
+    p2 = P_10.copy()
+    p2.iloc[8] = 7.5
+    assert salidas(p2, G_10, pos, 3, coste=0.01)["pct_mas_barato"] == 1.0
+
+
+def test_crisis_a_mano():
+    from analisis import CRISIS, crisis
+    idx = pd.to_datetime(["2020-01-30", "2020-01-31", "2020-02-14", "2020-03-20", "2020-04-30", "2020-05-04"])
+    cam = pd.DataFrame({"quedarse": [1.0, 1.0, 1.1, 0.66, 0.88, 0.9], "media200": [1, 1, 1.1, 0.99, 0.99, 1.0]},
+                       index=idx)
+    pos = pd.Series([1, 1, 0, 0, 1, 1], index=idx)
+    t = crisis(cam, pos)
+    assert list(t["crisis"]) == ["2020"] and "2020" in CRISIS
+    fila = t.iloc[0]
+    assert fila["rent_quedarse"] == pytest.approx(-0.12) and fila["caida_quedarse"] == pytest.approx(0.4)
+    assert fila["rent_media200"] == pytest.approx(-0.01) and fila["caida_media200"] == pytest.approx(1 - 0.99 / 1.1)
+    # Rendimientos del tramo: los ganan las posiciones del 31 ene, 14 feb y 20 mar → fuera 2 de 3.
+    assert fila["pct_fuera"] == pytest.approx(2 / 3)

@@ -312,6 +312,163 @@ def simular_impuestos(fechas: pd.DatetimeIndex, p: np.ndarray, g: np.ndarray, po
     return est["caja"]
 
 
+# --- Sensibilidad (28 variantes pre-registradas) -------------------------------------------------
+
+def variantes() -> list[dict]:
+    """Bloque 1: media × revisión × años (EE. UU. 12, World 6). Bloque 2: una sola cosa cambiada."""
+    out = []
+    for serie, anos_lista in (("eeuu", (10, 20)), ("world", (10,))):
+        for n in (100, 200, 300):
+            for revision in ("diaria", "mensual"):
+                for anos in anos_lista:
+                    out.append({"bloque": 1, "serie": serie, "media": n, "revision": revision, "anos": anos,
+                                "cambio": "—"})
+    base = {"bloque": 2, "media": MEDIA, "revision": "diaria", "anos": ANOS}
+    for serie in ("eeuu", "world"):
+        out += [base | {"serie": serie, "cambio": "coste 0 %", "coste": 0.0},
+                base | {"serie": serie, "cambio": "coste 0,50 %", "coste": 0.005},
+                base | {"serie": serie, "cambio": "ejecución 5 sesiones más tarde", "retraso": 5},
+                base | {"serie": serie, "cambio": "efectivo al 0 %", "efectivo0": True}]
+    out += [base | {"serie": "eeuu", "cambio": "señal con ^GSPC sin dividendos", "gspc": True},
+            base | {"serie": "world", "cambio": "impuestos de un ETF", "impuestos": True}]
+    return out
+
+
+def ventanas_gspc(precios: pd.Series, gspc: pd.Series, anos: int = ANOS) -> pd.DataFrame:
+    """Ventanas del caso principal con al menos MIN_PREVIAS cierres de ^GSPC antes del inicio."""
+    v = ventanas(precios, anos)
+    previas = gspc.dropna().index.searchsorted(v["inicio"], side="left")
+    return v[previas >= MIN_PREVIAS].reset_index(drop=True)
+
+
+def tramos_ahorro() -> list:
+    from inversion_lab.config import load_config
+    return load_config()["fiscalidad"]["tramos_ahorro"]
+
+
+def analizar_impuestos(precios: pd.Series, efectivo: pd.Series, pos: np.ndarray, v: pd.DataFrame,
+                       tramos, coste: float = COSTE) -> pd.Series:
+    """Exceso neto de impuestos (ETF) en cada ventana: Media200 frente a Quedarse (pos = 1)."""
+    fechas, p, g = precios.index, precios.to_numpy(float), efectivo.to_numpy(float)
+    uno = np.ones(len(p))
+    ex = [simular_impuestos(fechas, p, g, pos, t0, f, tramos, coste) /
+          simular_impuestos(fechas, p, g, uno, t0, f, tramos, coste) - 1 for t0, f in zip(v["t0"], v["f"])]
+    return pd.Series(ex, index=v.index)
+
+
+def sensibilidad(series: dict, gspc: pd.Series | None = None, lista: list[dict] | None = None) -> pd.DataFrame:
+    """Una fila por variante: dinero, protección y su clasificación en cada serie."""
+    filas = []
+    for var in (variantes() if lista is None else lista):
+        p, g = series[var["serie"]]
+        coste = var.get("coste", COSTE)
+        efectivo = None if var.get("efectivo0") else g
+        nota = ""
+        if var.get("gspc"):
+            pos = posicion(p, var["media"], d=deseada_otra_serie(p.index, gspc, var["media"]))
+            v = ventanas_gspc(p, gspc, var["anos"])
+            ref = resumen(analizar(p, g, posicion(p, var["media"]), var["anos"], coste, v=v), var["anos"])
+            nota = (f"mismas {len(v)} ventanas con la señal de French: gana {ref['pct_gana']:.1%}, "
+                    f"mediana {ref['mediana']:+.2%}, protege {ref['pct_protege']:.1%} ({ref['mediana_mejora'] * 100:+.2f} pp)")
+        else:
+            pos = posicion(p, var["media"], var["revision"], var.get("retraso", 0))
+            v = ventanas(p, var["anos"])
+        df = analizar(p, efectivo, pos, var["anos"], coste, v=v)
+        if var.get("impuestos"):
+            df["exceso"] = analizar_impuestos(p, g, pos, v, tramos_ahorro(), coste).to_numpy()
+            nota = "dinero neto de impuestos (capital 10.000 €); la protección es la de antes de impuestos"
+        r = resumen(df, var["anos"])
+        filas.append({**{k: var.get(k, "") for k in ("bloque", "serie", "media", "revision", "anos", "cambio")},
+                      "n_ventanas": r["n_ventanas"], "n_empates": r["n_empates"], "pct_gana": r["pct_gana"],
+                      "mediana": r["mediana"], "p5": r["p5"], "p95": r["p95"], "pct_protege": r["pct_protege"],
+                      "mediana_mejora": r["mediana_mejora"], "mediana_fuera": r["mediana_fuera"],
+                      "operaciones_ano": r["mediana_operaciones_ano"], "dinero": zona_dinero(r),
+                      "protege": protege(r), "nota": nota})
+    return pd.DataFrame(filas)
+
+
+# --- Se informa, no decide -------------------------------------------------------------------------
+
+def caminos_completos(precios: pd.Series, efectivo: pd.Series, pos: np.ndarray, desde: int,
+                      coste: float = COSTE) -> pd.DataFrame:
+    """Valor diario de Quedarse, Media200 y la mezcla (w = fracción en bolsa de todo el periodo) desde
+    el cierre de `desde` hasta el final, con capital 1 antes de la compra inicial."""
+    p, g = precios.to_numpy(float), efectivo.to_numpy(float)
+    f = len(p) - 1
+    q = pos[desde:f]
+    rm, rc = p[desde + 1:] / p[desde:f], g[desde + 1:] / g[desde:f]
+    cambios = np.r_[q[1:] != q[:-1], False]
+    k0 = (1 - coste) if q[0] == 1 else 1.0
+    media = k0 * np.cumprod(np.where(q == 1, rm, rc) * np.where(cambios, 1 - coste, 1.0))
+    w = q.mean()
+    idx = precios.index[desde:]
+    return pd.DataFrame({"quedarse": (1 - coste) * p[desde:] / p[desde],
+                         "media200": np.r_[k0, media],
+                         "mezcla": np.r_[1.0, np.cumprod(w * rm + (1 - w) * rc)],
+                         "efectivo": g[desde:] / g[desde]}, index=idx)
+
+
+def estadisticas(caminos: pd.DataFrame) -> pd.DataFrame:
+    """CAGR, volatilidad anual, Sharpe (exceso diario sobre el efectivo, anualizado con las sesiones
+    por año de la serie) y caída máxima de cada estrategia."""
+    anos = (caminos.index[-1] - caminos.index[0]).days / 365.25
+    por_ano = (len(caminos) - 1) / anos
+    r = caminos.pct_change().dropna()
+    filas = {}
+    for col in ("quedarse", "media200", "mezcla"):
+        ex = r[col] - r["efectivo"]
+        filas[col] = {"cagr": (caminos[col].iloc[-1] / caminos[col].iloc[0]) ** (1 / anos) - 1,
+                      "volatilidad": r[col].std() * np.sqrt(por_ano),
+                      "sharpe": ex.mean() / ex.std() * np.sqrt(por_ano),
+                      "caida_maxima": caida_maxima(np.r_[1.0, caminos[col].to_numpy()])}
+    return pd.DataFrame(filas).T
+
+
+def salidas(precios: pd.Series, efectivo: pd.Series, pos: np.ndarray, desde: int, coste: float = COSTE) -> dict:
+    """Cada salida (venta al cierre de s) con su siguiente entrada (compra al cierre de e): se vuelve a
+    entrar más barato si (1 − coste)² · G_e/G_s > P_e/P_s, es decir, si salir y volver deja más
+    participaciones que haberse quedado, contando interés y los dos costes."""
+    p, g = precios.to_numpy(float), efectivo.to_numpy(float)
+    q = pos[desde:]
+    k = np.arange(desde + 1, len(p))
+    ventas = k[(pos[k] == 0) & (pos[k - 1] == 1)]
+    compras = k[(pos[k] == 1) & (pos[k - 1] == 0)]
+    pares = [(s, compras[compras > s][0]) for s in ventas if (compras > s).any()]
+    mas_barato = [(1 - coste) ** 2 * g[e] / g[s] > p[e] / p[s] for s, e in pares]
+    ventaja = [(1 - coste) ** 2 * (g[e] / g[s]) / (p[e] / p[s]) - 1 for s, e in pares]
+    return {"salidas": len(ventas), "con_reentrada": len(pares), "pct_mas_barato": float(np.mean(mas_barato)),
+            "mediana_ventaja": float(np.median(ventaja)), "anos": (precios.index[-1] - precios.index[desde]).days / 365.25,
+            "pct_fuera": float(1 - np.nanmean(q[:-1]))}
+
+
+CRISIS = {  # fijadas al escribir el código, antes de calcular
+    "1929–32": ("1929-09-01", "1932-07-31"), "1937": ("1937-03-01", "1938-03-31"),
+    "1973–74": ("1973-01-01", "1974-12-31"), "1987": ("1987-08-01", "1987-12-31"),
+    "2000–02": ("2000-03-01", "2002-10-31"), "2008": ("2007-10-01", "2009-03-31"),
+    "2020": ("2020-02-01", "2020-04-30"), "2022": ("2022-01-01", "2022-10-31"),
+}
+
+
+def crisis(caminos: pd.DataFrame, pos: pd.Series) -> pd.DataFrame:
+    """En cada episodio: rentabilidad y caída máxima de Quedarse y Media200 (del último cierre anterior
+    al episodio al último cierre del episodio) y % de sesiones fuera."""
+    filas = []
+    for nombre, (a, b) in CRISIS.items():
+        a, b = pd.Timestamp(a), pd.Timestamp(b)
+        antes = caminos.index[caminos.index < a]
+        if len(antes) == 0 or caminos.index[-1] < b:
+            continue
+        tramo = caminos.loc[antes[-1]:b]
+        fila = {"crisis": nombre, "desde": tramo.index[0].date(), "hasta": tramo.index[-1].date()}
+        for col in ("quedarse", "media200"):
+            c = tramo[col].to_numpy()
+            fila[f"rent_{col}"] = c[-1] / c[0] - 1
+            fila[f"caida_{col}"] = caida_maxima(c)
+        fila["pct_fuera"] = float(1 - pos.loc[tramo.index[:-1]].mean())
+        filas.append(fila)
+    return pd.DataFrame(filas)
+
+
 # --- Ejecución ---------------------------------------------------------------------------------------
 
 def _pct(x: float, d: int = 1, signo: bool = False) -> str:
@@ -354,6 +511,59 @@ def main() -> None:
         df.to_csv(RESULTADOS / f"principal_{clave}.csv", index=False, float_format="%.6f")
         imprimir_resumen(nombre, res)
     print(f"Veredicto según la regla: {veredicto(principal['eeuu'][1], principal['world'][1])}\n")
+
+    from inversion_lab.data import get_series
+    gspc, fuente = get_series("^GSPC", start="1928-01-01")
+    sens = sensibilidad(series, gspc.loc[:FECHA_FIN_EEUU])
+    sens.to_csv(RESULTADOS / "sensibilidad.csv", index=False, float_format="%.6f")
+    print(f"# Sensibilidad (28 variantes pre-registradas; ^GSPC de {fuente})\n")
+    with pd.option_context("display.width", 250, "display.max_colwidth", 120):
+        print(sens.drop(columns="nota").to_string(index=False, formatters={
+            "pct_gana": "{:.1%}".format, "mediana": "{:+.2%}".format, "p5": "{:+.2%}".format, "p95": "{:+.2%}".format,
+            "pct_protege": "{:.1%}".format, "mediana_mejora": lambda x: f"{x * 100:+.2f} pp",
+            "mediana_fuera": "{:.1%}".format, "operaciones_ano": "{:.1f}".format}))
+        print(sens.loc[sens["nota"] != "", ["serie", "cambio", "nota"]].to_string(index=False))
+    print(pd.crosstab(sens["dinero"], sens["protege"]).to_string(), "\n")
+
+    print("# Se informa, no decide (periodo completo desde la primera sesión de la primera ventana)\n")
+    filas_est, filas_sal, filas_cri = [], [], []
+    for clave, (p, g) in series.items():
+        pos = posicion(p, MEDIA)
+        desde = int(ventanas(p)["t0"].iloc[0])
+        cam = caminos_completos(p, g, pos, desde)
+        est = estadisticas(cam).reset_index(names="estrategia").assign(serie=clave)
+        filas_est.append(est)
+        filas_sal.append({"serie": clave, **salidas(p, g, pos, desde)})
+        filas_cri.append(crisis(cam, pd.Series(pos, index=p.index)).assign(serie=clave))
+    est = pd.concat(filas_est)
+    sal = pd.DataFrame(filas_sal)
+    cri = pd.concat(filas_cri)
+    est.to_csv(RESULTADOS / "estadisticas.csv", index=False, float_format="%.6f")
+    sal.to_csv(RESULTADOS / "salidas.csv", index=False, float_format="%.6f")
+    cri.to_csv(RESULTADOS / "crisis.csv", index=False, float_format="%.6f")
+    print(est.to_string(index=False, float_format=lambda x: f"{x:.4f}"), "\n")
+    print(sal.to_string(index=False, float_format=lambda x: f"{x:.4f}"), "\n")
+    print(cri.to_string(index=False, float_format=lambda x: f"{x:+.3f}"), "\n")
+
+    print("# Contraste con Faber (1901–2012, mensual, sin costes): EE. UU. de 1927 a 2012\n")
+    con = contraste_literatura(*series["eeuu"])
+    con.to_csv(RESULTADOS / "contraste_literatura.csv", index=False, float_format="%.6f")
+    print(con.to_string(index=False, float_format=lambda x: f"{x:.4f}"), "\n")
+
+
+def contraste_literatura(precios: pd.Series, efectivo: pd.Series, hasta: str = "2012-12-31") -> pd.DataFrame:
+    """Periodo completo de EE. UU. hasta `hasta`, revisión mensual y diaria, con y sin costes."""
+    desde = int(ventanas(precios)["t0"].iloc[0])
+    p = precios[:hasta]
+    g = efectivo.loc[p.index]
+    filas = []
+    for revision in ("mensual", "diaria"):
+        for coste in (0.0, COSTE):
+            e = estadisticas(caminos_completos(p, g, posicion(p, MEDIA, revision), desde, coste))
+            filas.append({"revision": revision, "coste": coste, "desde": p.index[desde].date(), "hasta": p.index[-1].date(),
+                          **{f"{m}_{k}": e.loc[k, m] for k in ("quedarse", "media200")
+                             for m in ("cagr", "volatilidad", "caida_maxima")}})
+    return pd.DataFrame(filas)
 
 
 if __name__ == "__main__":
