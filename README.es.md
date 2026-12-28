@@ -1,5 +1,7 @@
 # Cazador de mitos financieros
 
+🇬🇧 [English version](README.md)
+
 Backtests reproducibles de afirmaciones populares de inversión. Cada mito termina en un veredicto: **Mito**, **Cierto** o **Depende** (y "Depende" dice de qué).
 
 Reutiliza el motor de [inversion-lab](https://github.com/MiguelDiezV/inversion-lab) (datos, simulador de aportaciones, XIRR, walk-forward).
