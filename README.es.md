@@ -89,6 +89,10 @@ python mitos/04_media_200/posteriores.py        # cálculos posteriores: frente 
 
 Comprobado el 27 dic 2026: con un clon limpio de los dos repos, un venv nuevo y la caché de datos de inversion-lab, los tests pasan y los CSV y las figuras de los Mitos 01, 03 y 04 salen idénticos byte a byte.
 
+## Cómo se ha hecho
+
+Lo he hecho con Claude y Claude Code, que han escrito la mayor parte del código y los borradores de los informes. Yo elegí las afirmaciones y aprobé las reglas y los umbrales antes de calcular ningún resultado.
+
 ## Estructura
 
 ```
